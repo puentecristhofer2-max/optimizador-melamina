@@ -1,0 +1,464 @@
+/* Cotizador de muebles: pantallas, cuentas y guardado con Supabase. */
+(function () {
+  'use strict';
+  var C = window.CONFIG, Calc = window.Calc;
+  var root = document.getElementById('app');
+
+  var sb = null;
+  try { sb = window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY); } catch (e) {}
+
+  var S = {
+    session: null, profile: null,
+    prices: Object.assign({}, Calc.DEFAULT_PRICES),
+    set: Object.assign({}, Calc.DEFAULT_SET),
+    quotes: [], search: '',
+    q: null // cotización abierta en el editor
+  };
+
+  // ---------- utilidades ----------
+  var fmt = new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN' });
+  function money(n) { return fmt.format(n).replace('PEN', 'S/').replace(/\s+/g, ' '); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function num(v) { return Calc.num(v); }
+  function $(sel, el) { return (el || root).querySelector(sel); }
+  function setMsg(el, text, kind) { if (!el) return; el.textContent = text || ''; el.className = 'msg' + (kind ? ' ' + kind : ''); }
+  function errText(e) {
+    var m = (e && e.message) || String(e || '');
+    if (/Invalid login/i.test(m)) return 'Correo o contraseña incorrectos.';
+    if (/already registered/i.test(m)) return 'Ese correo ya tiene cuenta. Inicia sesión.';
+    if (/Password should/i.test(m)) return 'La contraseña debe tener al menos 6 caracteres.';
+    if (/row-level security/i.test(m)) return 'Tu prueba gratis terminó. Activa tu cuenta en "Mi cuenta" para seguir guardando cotizaciones.';
+    if (/Email not confirmed/i.test(m)) return 'Revisa tu correo y confirma tu cuenta antes de entrar.';
+    return m || 'Ocurrió un error. Intenta de nuevo.';
+  }
+  function cuentaActiva() {
+    var p = S.profile;
+    if (!p) return false;
+    var now = Date.now();
+    return new Date(p.trial_ends_at).getTime() > now || (p.paid_until && new Date(p.paid_until).getTime() > now);
+  }
+  function diasRestantes() {
+    var p = S.profile;
+    if (!p) return 0;
+    var fin = Math.max(new Date(p.trial_ends_at).getTime(), p.paid_until ? new Date(p.paid_until).getTime() : 0);
+    return Math.max(0, Math.ceil((fin - Date.now()) / 86400000));
+  }
+  function nuevaCotizacion() {
+    return {
+      id: null, client: '', furniture: '',
+      data: {
+        pieces: [{ n: 'Pieza 1', l: 0, w: 0, q: 1, cl: 0, ca: 0 }],
+        hw: Object.assign({}, Calc.DEFAULT_HW), igv: false, completas: false, rotar: false
+      }
+    };
+  }
+
+  // ---------- datos ----------
+  function cargarPerfilYAjustes() {
+    var uid = S.session.user.id;
+    return Promise.all([
+      sb.from('profiles').select('*').eq('id', uid).maybeSingle(),
+      sb.from('settings').select('*').eq('user_id', uid).maybeSingle()
+    ]).then(function (r) {
+      S.profile = r[0].data || null;
+      if (r[1].data) {
+        S.prices = Object.assign({}, Calc.DEFAULT_PRICES, r[1].data.prices || {});
+        S.set = Object.assign({}, Calc.DEFAULT_SET, r[1].data.settings || {});
+      }
+    });
+  }
+  function cargarCotizaciones() {
+    return sb.from('quotes').select('id, client, furniture, total, created_at, data')
+      .order('created_at', { ascending: false }).limit(300).then(function (r) {
+        S.quotes = r.data || [];
+      });
+  }
+
+  // ---------- navegación ----------
+  function ruta() {
+    var h = (location.hash || '').replace(/^#\/?/, '');
+    var p = h.split('/');
+    return { name: p[0] || '', id: p[1] || null };
+  }
+  function go(path) { location.hash = '#/' + path; }
+
+  function shell(active, inner) {
+    var links = [['cotizaciones', 'Cotizaciones'], ['nueva', 'Nueva'], ['precios', 'Mis precios'], ['cuenta', 'Mi cuenta']];
+    var nav = links.map(function (l) {
+      return '<a href="#/' + l[0] + '"' + (active === l[0] ? ' aria-current="page"' : '') + '>' + l[1] + '</a>';
+    }).join('');
+    var banner = '';
+    if (S.profile && !cuentaActiva()) {
+      banner = '<div class="banner warn">Tu prueba gratis terminó. Puedes ver lo que ya guardaste, pero para crear cotizaciones nuevas activa tu cuenta en <a href="#/cuenta">Mi cuenta</a>.</div>';
+    } else if (S.profile && !S.profile.paid_until) {
+      banner = '<div class="banner">Prueba gratis: te quedan ' + diasRestantes() + ' días.</div>';
+    }
+    root.innerHTML = '<header class="top"><span class="brand">' + esc(C.NOMBRE_APP) + '</span><nav class="nav" aria-label="Principal">' + nav + '</nav></header>' + banner + inner;
+  }
+
+  // ---------- pantalla: entrar ----------
+  function vistaEntrar() {
+    root.innerHTML =
+      '<div class="card narrow stack"><h1>' + esc(C.NOMBRE_APP) + '</h1>' +
+      '<p class="hint" style="margin:0">Cotiza muebles de melamina desde tu celular. 14 días gratis, sin tarjeta.</p>' +
+      '<form id="f-auth" class="stack" novalidate>' +
+      '<div><label for="em">Correo</label><input type="email" id="em" autocomplete="email" required></div>' +
+      '<div><label for="pw">Contraseña</label><input type="password" id="pw" autocomplete="current-password" required minlength="6"></div>' +
+      '<div class="actions" style="margin:0"><button type="submit" class="primary" id="b-in">Entrar</button><button type="button" id="b-up">Crear cuenta</button></div>' +
+      '<div class="msg" id="m-auth" aria-live="polite"></div></form>' +
+      '<button type="button" id="b-g">Continuar con Google</button>' +
+      '<button type="button" class="link" id="b-reset">Olvidé mi contraseña</button></div>';
+    var msg = $('#m-auth');
+    function datos() { return { email: $('#em').value.trim(), password: $('#pw').value }; }
+    $('#f-auth').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var d = datos();
+      if (!d.email || !d.password) return setMsg(msg, 'Escribe tu correo y contraseña.', 'err');
+      setMsg(msg, 'Entrando…');
+      sb.auth.signInWithPassword(d).then(function (r) { if (r.error) setMsg(msg, errText(r.error), 'err'); });
+    });
+    $('#b-up').addEventListener('click', function () {
+      var d = datos();
+      if (!d.email || d.password.length < 6) return setMsg(msg, 'Escribe tu correo y una contraseña de al menos 6 caracteres.', 'err');
+      setMsg(msg, 'Creando cuenta…');
+      sb.auth.signUp(d).then(function (r) {
+        if (r.error) return setMsg(msg, errText(r.error), 'err');
+        if (!r.data.session) setMsg(msg, 'Cuenta creada. Revisa tu correo para confirmarla y luego entra.', 'ok');
+      });
+    });
+    $('#b-g').addEventListener('click', function () {
+      sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } })
+        .then(function (r) { if (r.error) setMsg(msg, 'Google aún no está activado en este proyecto.', 'err'); });
+    });
+    $('#b-reset').addEventListener('click', function () {
+      var email = $('#em').value.trim();
+      if (!email) return setMsg(msg, 'Escribe tu correo arriba y vuelve a tocar este botón.', 'err');
+      sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }).then(function (r) {
+        if (r.error) setMsg(msg, errText(r.error), 'err');
+        else setMsg(msg, 'Te enviamos un enlace para cambiar la contraseña.', 'ok');
+      });
+    });
+  }
+
+  // ---------- pantalla: lista de cotizaciones ----------
+  function vistaLista() {
+    var inner =
+      '<section class="card"><div class="card-head"><h2>Cotizaciones guardadas</h2><a class="btn primary" href="#/nueva">+ Nueva cotización</a></div>' +
+      '<label for="bus" class="hint" style="margin:0 0 6px">Buscar por cliente o mueble</label>' +
+      '<input type="search" id="bus" value="' + esc(S.search) + '" placeholder="Ej: García, closet">' +
+      '<div class="qlist" id="qlist" style="margin-top:10px"></div></section>';
+    shell('cotizaciones', inner);
+    function pintar() {
+      var t = S.search.toLowerCase();
+      var lista = S.quotes.filter(function (q) { return !t || (q.client + ' ' + q.furniture).toLowerCase().indexOf(t) >= 0; });
+      var box = $('#qlist');
+      if (!lista.length) {
+        box.innerHTML = '<div class="empty">' + (S.quotes.length ? 'No hay resultados.' : 'Aún no guardaste cotizaciones. Toca "Nueva cotización" para empezar.') + '</div>';
+        return;
+      }
+      box.innerHTML = lista.map(function (q) {
+        var f = new Date(q.created_at).toLocaleDateString('es-PE');
+        return '<div class="qrow"><div><div class="t">' + esc(q.furniture || 'Mueble sin nombre') + '</div>' +
+          '<div class="s">' + esc(q.client || 'Sin cliente') + ' · ' + f + '</div></div>' +
+          '<div class="tot">' + money(q.total) + '</div>' +
+          '<div class="acts"><button type="button" data-open="' + q.id + '">Abrir</button>' +
+          '<button type="button" data-dup="' + q.id + '">Duplicar</button>' +
+          '<button type="button" data-del="' + q.id + '">Borrar</button></div></div>';
+      }).join('');
+    }
+    pintar();
+    $('#bus').addEventListener('input', function (e) { S.search = e.target.value; pintar(); });
+    $('#qlist').addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.open) return go('nueva/' + b.dataset.open);
+      if (b.dataset.dup) {
+        var orig = S.quotes.filter(function (q) { return q.id === b.dataset.dup; })[0];
+        if (!orig) return;
+        sb.from('quotes').insert({
+          user_id: S.session.user.id, client: orig.client, furniture: (orig.furniture || '') + ' (copia)',
+          data: orig.data, total: orig.total
+        }).then(function (r) {
+          if (r.error) return alert(errText(r.error));
+          cargarCotizaciones().then(vistaLista);
+        });
+      }
+      if (b.dataset.del) {
+        if (b.dataset.armed !== '1') {
+          b.dataset.armed = '1'; b.textContent = 'Toca otra vez para borrar';
+          setTimeout(function () { if (b.isConnected) { b.dataset.armed = ''; b.textContent = 'Borrar'; } }, 3000);
+          return;
+        }
+        sb.from('quotes').delete().eq('id', b.dataset.del).then(function (r) {
+          if (r.error) return alert(errText(r.error));
+          cargarCotizaciones().then(vistaLista);
+        });
+      }
+    });
+  }
+
+  // ---------- pantalla: editor de cotización ----------
+  function selectLados(sel) {
+    return [0, 1, 2].map(function (n) { return '<option value="' + n + '"' + (n === sel ? ' selected' : '') + '>' + n + '</option>'; }).join('');
+  }
+  var HW = [
+    ['bisagra', 'Bisagras (unid.)'], ['corredera', 'Correderas (pares)'], ['jalador', 'Jaladores (unid.)'],
+    ['led', 'Tira LED (metros)'], ['fuente', 'Fuentes LED (unid.)'], ['acrilico', 'Acrílico (m²)']
+  ];
+
+  var offEditor = null;
+  function vistaEditor(id) {
+    function montar() {
+      var q = S.q;
+      var puedeGuardar = cuentaActiva();
+      var inner =
+        '<div class="grid"><div class="col">' +
+        '<section class="card"><h2>Trabajo</h2><div class="row2" style="margin-top:12px">' +
+        '<div><label for="cli">Cliente</label><input type="text" id="cli" value="' + esc(q.client) + '" placeholder="Nombre del cliente"></div>' +
+        '<div><label for="mue">Mueble</label><input type="text" id="mue" value="' + esc(q.furniture) + '" placeholder="Ej: Closet 2 puertas"></div></div></section>' +
+        '<section class="card"><div class="card-head"><h2>Piezas</h2><button type="button" class="primary" id="add">+ Agregar pieza</button></div>' +
+        '<p class="hint">Medidas en milímetros. En cantos, cuántos lados largos y cortos llevan tapacanto (0, 1 o 2).</p>' +
+        '<div class="tbl"><table><thead><tr><th>Pieza</th><th>Largo (mm)</th><th>Ancho (mm)</th><th>Cant.</th><th>Cantos largos</th><th>Cantos cortos</th><th></th></tr></thead><tbody id="piezas"></tbody></table></div>' +
+        '<div id="avisos"></div></section>' +
+        '<section class="card"><h2>Herrajes y extras</h2><p class="hint">Cantidades para este trabajo.</p><div class="fields">' +
+        HW.map(function (h) {
+          return '<div><label for="hw-' + h[0] + '">' + h[1] + '</label><input type="number" inputmode="decimal" min="0" step="any" id="hw-' + h[0] + '" data-hw="' + h[0] + '" value="' + esc(q.data.hw[h[0]]) + '"></div>';
+        }).join('') + '</div></section></div>' +
+        '<aside class="side"><section class="card"><h2>Resumen de costos</h2><div id="planchas"></div><div class="lines" id="lineas" style="margin-top:10px"></div>' +
+        '<div class="total"><small>Precio al cliente</small><strong id="total">S/ 0.00</strong><div class="per" id="info"></div></div>' +
+        '<div class="stack" style="margin-top:14px">' +
+        '<label class="check"><input type="checkbox" id="completas"' + (q.data.completas ? ' checked' : '') + '> Cobrar planchas completas</label>' +
+        '<label class="check"><input type="checkbox" id="rotar"' + (q.data.rotar ? ' checked' : '') + '> Permitir girar piezas (sin veta)</label>' +
+        '<label class="check"><input type="checkbox" id="igv"' + (q.data.igv ? ' checked' : '') + '> Incluir IGV (18%)</label></div>' +
+        '<div class="actions"><button type="button" class="primary" id="guardar"' + (puedeGuardar ? '' : ' disabled') + '>' + (q.id ? 'Guardar cambios' : 'Guardar cotización') + '</button>' +
+        '<button type="button" id="copiar">Copiar para WhatsApp</button></div>' +
+        (puedeGuardar ? '' : '<p class="note">Tu prueba terminó: activa tu cuenta para guardar.</p>') +
+        '<div class="msg" id="msg" aria-live="polite"></div><textarea id="fb" rows="7" hidden style="width:100%;margin-top:8px"></textarea>' +
+        '</section></aside></div>';
+      shell('nueva', inner);
+      pintarPiezas();
+      recalc();
+      enlazar();
+    }
+
+    function pintarPiezas() {
+      $('#piezas').innerHTML = S.q.data.pieces.map(function (p, i) {
+        return '<tr data-i="' + i + '">' +
+          '<td><input type="text" data-f="n" value="' + esc(p.n) + '" aria-label="Nombre de la pieza"></td>' +
+          '<td><input type="number" inputmode="decimal" min="0" step="any" data-f="l" value="' + esc(p.l) + '" aria-label="Largo en mm"></td>' +
+          '<td><input type="number" inputmode="decimal" min="0" step="any" data-f="w" value="' + esc(p.w) + '" aria-label="Ancho en mm"></td>' +
+          '<td><input type="number" inputmode="numeric" min="0" step="1" data-f="q" value="' + esc(p.q) + '" aria-label="Cantidad"></td>' +
+          '<td><select data-f="cl" aria-label="Cantos en lados largos">' + selectLados(p.cl) + '</select></td>' +
+          '<td><select data-f="ca" aria-label="Cantos en lados cortos">' + selectLados(p.ca) + '</select></td>' +
+          '<td class="x"><button type="button" class="del" data-del="' + i + '" aria-label="Quitar pieza">✕</button></td></tr>';
+      }).join('');
+    }
+
+    var ultimo = { r: null, texto: '' };
+    function recalc() {
+      var q = S.q, r = Calc.calcular(q.data, S.prices, S.set);
+      ultimo.r = r;
+      $('#avisos').innerHTML = r.avisos.map(function (a) { return '<div class="warnbox">' + esc(a) + '</div>'; }).join('');
+      var pl = '';
+      if (r.plates.length) {
+        pl = '<div class="plates"><div class="plates-title">Despiece: uso de cada plancha</div>' +
+          r.plates.map(function (pct, i) {
+            return '<div class="plate"><span>Plancha ' + (i + 1) + '</span><div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div><span>' + pct.toFixed(0) + '%</span></div>';
+          }).join('') +
+          '<div class="plates-sum">Piezas: ' + r.areaM2.toFixed(2) + ' m² · Sobrante: ' + r.sobranteM2.toFixed(2) + ' m²</div></div>';
+      }
+      $('#planchas').innerHTML = pl;
+      var h = r.items.map(function (it) { return '<div class="line"><span>' + esc(it[0]) + '</span><span>' + money(it[1]) + '</span></div>'; }).join('');
+      h += '<div class="line strong"><span>Material</span><span>' + money(r.material) + '</span></div>';
+      h += '<div class="line"><span>Mano de obra (' + num(S.set.mo) + '%)</span><span>' + money(r.mano) + '</span></div>';
+      h += '<div class="line"><span>Margen (' + num(S.set.margen) + '%)</span><span>' + money(r.ganancia) + '</span></div>';
+      if (q.data.igv) h += '<div class="line"><span>IGV (18%)</span><span>' + money(r.igv) + '</span></div>';
+      $('#lineas').innerHTML = h;
+      $('#total').textContent = money(r.total);
+      $('#info').textContent = r.areaM2.toFixed(2) + ' m² de piezas · compras ' + r.planchas + (r.planchas === 1 ? ' plancha' : ' planchas');
+      var hw = q.data.hw;
+      ultimo.texto = 'Cotización: ' + (q.furniture || 'Mueble de melamina') + '\n' + (q.client ? 'Cliente: ' + q.client + '\n' : '') +
+        'Incluye: fabricación en melamina 18 mm' +
+        (num(hw.bisagra) > 0 || num(hw.corredera) > 0 || num(hw.jalador) > 0 ? ', herrajes' : '') +
+        (num(hw.led) > 0 ? ', iluminación LED' : '') + (num(hw.acrilico) > 0 ? ', detalles en acrílico' : '') +
+        ' e instalación.\nPrecio total: ' + money(r.total) + (q.data.igv ? ' (incluye IGV)' : '');
+    }
+
+    function enlazar() {
+      var q = S.q;
+      if (offEditor) offEditor();
+      root.addEventListener('input', onInput);
+      root.addEventListener('change', onChange);
+      offEditor = function () {
+        root.removeEventListener('input', onInput);
+        root.removeEventListener('change', onChange);
+        offEditor = null;
+      };
+      function onChange(e) {
+        var t = e.target;
+        if (ruta().name !== 'nueva') return;
+        if (t.tagName === 'SELECT' && t.dataset.f && t.closest('#piezas')) {
+          q.data.pieces[parseInt(t.closest('tr').dataset.i, 10)][t.dataset.f] = num(t.value);
+          recalc();
+        }
+      }
+      function onInput(e) {
+        if (ruta().name !== 'nueva') return;
+        var t = e.target;
+        if (t.id === 'cli') q.client = t.value;
+        else if (t.id === 'mue') q.furniture = t.value;
+        else if (t.dataset.hw) q.data.hw[t.dataset.hw] = num(t.value);
+        else if (t.dataset.f && t.closest('#piezas')) {
+          var i = parseInt(t.closest('tr').dataset.i, 10), f = t.dataset.f;
+          q.data.pieces[i][f] = f === 'n' ? t.value : num(t.value);
+        } else if (t.id === 'igv' || t.id === 'completas' || t.id === 'rotar') q.data[t.id] = t.checked;
+        else return;
+        recalc();
+      }
+      $('#piezas').addEventListener('click', function (e) {
+        var b = e.target.closest('button');
+        if (!b || b.dataset.del === undefined) return;
+        q.data.pieces.splice(parseInt(b.dataset.del, 10), 1);
+        pintarPiezas(); recalc();
+      });
+      $('#add').addEventListener('click', function () {
+        q.data.pieces.push({ n: 'Pieza ' + (q.data.pieces.length + 1), l: 0, w: 0, q: 1, cl: 0, ca: 0 });
+        pintarPiezas(); recalc();
+        var f = $('#piezas').lastElementChild; if (f) f.querySelector('input').focus();
+      });
+      $('#copiar').addEventListener('click', function () {
+        var msg = $('#msg');
+        function manual() {
+          var ta = $('#fb'); ta.hidden = false; ta.value = ultimo.texto; ta.focus(); ta.select();
+          setMsg(msg, 'Selecciona el texto y cópialo manualmente.', 'err');
+        }
+        try {
+          navigator.clipboard.writeText(ultimo.texto).then(function () {
+            $('#fb').hidden = true; setMsg(msg, 'Cotización copiada. Pégala en WhatsApp.', 'ok');
+          }, manual);
+        } catch (err) { manual(); }
+      });
+      $('#guardar').addEventListener('click', function () {
+        var msg = $('#msg'), btn = $('#guardar');
+        if (!cuentaActiva()) return setMsg(msg, errText({ message: 'row-level security' }), 'err');
+        var total = ultimo.r ? ultimo.r.total : 0;
+        var fila = { user_id: S.session.user.id, client: q.client.trim(), furniture: q.furniture.trim(), data: q.data, total: Math.round(total * 100) / 100 };
+        btn.disabled = true; setMsg(msg, 'Guardando…');
+        var op = q.id ? sb.from('quotes').update(fila).eq('id', q.id).select('id').maybeSingle() : sb.from('quotes').insert(fila).select('id').maybeSingle();
+        op.then(function (r) {
+          btn.disabled = false;
+          if (r.error) return setMsg(msg, errText(r.error), 'err');
+          if (r.data && r.data.id) q.id = r.data.id;
+          btn.textContent = 'Guardar cambios';
+          setMsg(msg, 'Guardado.', 'ok');
+          cargarCotizaciones();
+        });
+      });
+    }
+
+    if (id) {
+      sb.from('quotes').select('*').eq('id', id).maybeSingle().then(function (r) {
+        if (!r.data) { S.q = nuevaCotizacion(); return montar(); }
+        var d = r.data.data || {};
+        S.q = {
+          id: r.data.id, client: r.data.client || '', furniture: r.data.furniture || '',
+          data: {
+            pieces: d.pieces && d.pieces.length ? d.pieces : [{ n: 'Pieza 1', l: 0, w: 0, q: 1, cl: 0, ca: 0 }],
+            hw: Object.assign({}, Calc.DEFAULT_HW, d.hw || {}), igv: !!d.igv, completas: !!d.completas, rotar: !!d.rotar
+          }
+        };
+        montar();
+      });
+    } else {
+      if (!S.q || S.q.id) S.q = nuevaCotizacion();
+      montar();
+    }
+  }
+
+  // ---------- pantalla: mis precios ----------
+  var PRECIOS = [
+    ['plancha', 'Plancha melamina 18 mm', 'S/ por plancha'], ['canto', 'Tapacanto', 'S/ por metro'],
+    ['bisagra', 'Bisagra', 'S/ cada una'], ['corredera', 'Corredera', 'S/ por par'], ['jalador', 'Jalador', 'S/ cada uno'],
+    ['led', 'Tira LED', 'S/ por metro'], ['fuente', 'Fuente LED', 'S/ cada una'], ['acrilico', 'Acrílico', 'S/ por m²']
+  ];
+  var AJUSTES = [
+    ['pl', 'Largo de plancha (mm)'], ['pw', 'Ancho de plancha (mm)'], ['desp', 'Desperdicio de cortes (%)'],
+    ['mo', 'Mano de obra (% del material)'], ['margen', 'Margen de ganancia (%)']
+  ];
+  function vistaPrecios() {
+    function campo(g, k, label, unit, val) {
+      return '<div><label for="' + g + '-' + k + '">' + esc(label) + (unit ? ' <span style="font-weight:400">(' + esc(unit) + ')</span>' : '') +
+        '</label><input type="number" inputmode="decimal" min="0" step="any" id="' + g + '-' + k + '" data-g="' + g + '" data-k="' + k + '" value="' + esc(val) + '"></div>';
+    }
+    var inner =
+      '<section class="card"><h2>Mis precios</h2><p class="hint">Se guardan en tu cuenta y se usan en todas tus cotizaciones.</p><div class="fields">' +
+      PRECIOS.map(function (p) { return campo('p', p[0], p[1], p[2], S.prices[p[0]]); }).join('') + '</div>' +
+      '<h2 style="margin-top:18px">Plancha y taller</h2><div class="fields" style="margin-top:12px">' +
+      AJUSTES.map(function (a) { return campo('s', a[0], a[1], '', S.set[a[0]]); }).join('') + '</div>' +
+      '<p class="note">Desperdicio de cortes: material que se pierde en el corte y en recortes inservibles. Con buen acomodo suele estar entre 5 y 15%.</p>' +
+      '<div class="actions"><button type="button" class="primary" id="g-precios">Guardar precios</button></div><div class="msg" id="m-pre" aria-live="polite"></div></section>';
+    shell('precios', inner);
+    $('#g-precios').addEventListener('click', function () {
+      var p = {}, s = {};
+      root.querySelectorAll('input[data-g]').forEach(function (i) {
+        (i.dataset.g === 'p' ? p : s)[i.dataset.k] = num(i.value);
+      });
+      var msg = $('#m-pre'); setMsg(msg, 'Guardando…');
+      sb.from('settings').upsert({ user_id: S.session.user.id, prices: p, settings: s, updated_at: new Date().toISOString() }).then(function (r) {
+        if (r.error) return setMsg(msg, errText(r.error), 'err');
+        S.prices = Object.assign({}, Calc.DEFAULT_PRICES, p); S.set = Object.assign({}, Calc.DEFAULT_SET, s);
+        setMsg(msg, 'Precios guardados.', 'ok');
+      });
+    });
+  }
+
+  // ---------- pantalla: mi cuenta ----------
+  function vistaCuenta() {
+    var p = S.profile || {};
+    var estado;
+    if (p.paid_until && new Date(p.paid_until).getTime() > Date.now()) estado = 'Cuenta activa hasta el ' + new Date(p.paid_until).toLocaleDateString('es-PE') + '.';
+    else if (cuentaActiva()) estado = 'Prueba gratis: te quedan ' + diasRestantes() + ' días.';
+    else estado = 'Tu prueba gratis terminó.';
+    var wa = 'https://wa.me/' + encodeURIComponent(C.WHATSAPP_SOPORTE) + '?text=' + encodeURIComponent('Hola, quiero activar mi cuenta del ' + C.NOMBRE_APP + '. Mi correo es ' + S.session.user.email);
+    var inner =
+      '<section class="card stack"><h2>Mi cuenta</h2>' +
+      '<div class="line"><span>Correo</span><span>' + esc(S.session.user.email) + '</span></div>' +
+      '<div class="line"><span>Estado</span><span>' + esc(estado) + '</span></div>' +
+      '<h2 style="margin-top:8px">Activar o renovar</h2>' +
+      '<p style="margin:0">Suscripción mensual: <strong>' + esc(C.PRECIO_MENSUAL) + '</strong></p>' +
+      '<p class="hint" style="margin:0">' + esc(C.INSTRUCCIONES_PAGO) + '</p>' +
+      '<div class="actions" style="margin:0"><a class="btn primary" href="' + wa + '" target="_blank" rel="noopener">Avisar mi pago por WhatsApp</a>' +
+      '<button type="button" id="salir">Cerrar sesión</button></div></section>';
+    shell('cuenta', inner);
+    $('#salir').addEventListener('click', function () { sb.auth.signOut(); });
+  }
+
+  // ---------- enrutador ----------
+  function pintar() {
+    if (!sb) { root.innerHTML = '<div class="card narrow"><h1>Falta configurar</h1><p>Abre <code>config.js</code> y escribe la dirección y la clave de tu proyecto de Supabase.</p></div>'; return; }
+    if (!S.session) return vistaEntrar();
+    var r = ruta();
+    if (r.name === 'nueva') return vistaEditor(r.id);
+    if (r.name === 'precios') return vistaPrecios();
+    if (r.name === 'cuenta') return vistaCuenta();
+    if (r.name !== 'cotizaciones') return go('cotizaciones');
+    return vistaLista();
+  }
+
+  function entrar(session) {
+    S.session = session;
+    if (!session) { S.profile = null; S.quotes = []; S.q = null; return pintar(); }
+    Promise.all([cargarPerfilYAjustes(), cargarCotizaciones()]).then(pintar, pintar);
+  }
+
+  window.addEventListener('hashchange', function () { if (S.session) pintar(); });
+  if (!sb) return pintar();
+  sb.auth.getSession().then(function (r) { entrar(r.data.session); });
+  sb.auth.onAuthStateChange(function (ev, session) {
+    if (ev === 'SIGNED_IN' && S.session && session && S.session.user.id === session.user.id) return;
+    if (ev === 'INITIAL_SESSION') return;
+    entrar(session);
+  });
+})();
