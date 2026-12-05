@@ -6,6 +6,6 @@ window.CONFIG = {
   NOMBRE_APP: 'Cotizador de muebles',
   PRECIO_MENSUAL: 'S/ 40',
   // Texto que ve el usuario en "Mi cuenta" para pagar. Cámbialo por tus datos reales.
-  INSTRUCCIONES_PAGO: 'Paga por Yape al número 999 999 999 (a nombre de TU NOMBRE) y envía la captura por WhatsApp al 999 999 999. Activamos tu cuenta el mismo día.',
-  WHATSAPP_SOPORTE: '51999999999'
+  INSTRUCCIONES_PAGO: 'Paga S/ 40 por Yape al 998 627 828 y envía la captura del pago por WhatsApp a ese mismo número. Activamos tu cuenta el mismo día.',
+  WHATSAPP_SOPORTE: '51998627828'
 };
