@@ -49,8 +49,9 @@
     return {
       id: null, client: '', furniture: '',
       data: {
-        pieces: [{ n: 'Pieza 1', l: 0, w: 0, q: 1, cl: 0, ca: 0 }],
-        hw: Object.assign({}, Calc.DEFAULT_HW), igv: false, completas: false, rotar: false
+        pieces: [{ n: 'Pieza 1', m: 'u', l: 0, w: 0, q: 1, cl: 0, ca: 0 }],
+        hw: Object.assign({}, Calc.DEFAULT_HW), igv: false, completas: false, rotar: false,
+        mo_modo: '', mo_monto: 0, mo_dias: 1
       }
     };
   }
@@ -64,7 +65,7 @@
     ]).then(function (r) {
       S.profile = r[0].data || null;
       if (r[1].data) {
-        S.prices = Object.assign({}, Calc.DEFAULT_PRICES, r[1].data.prices || {});
+        S.prices = Calc.normPrices(r[1].data.prices || {});
         S.set = Object.assign({}, Calc.DEFAULT_SET, r[1].data.settings || {});
       }
     });
@@ -204,6 +205,26 @@
   ];
 
   var offEditor = null;
+  var MODOS = [['porc', 'Porcentaje del material'], ['mueble', 'Monto por este mueble'], ['m2', 'Por m² de piezas'], ['dia', 'Por días de trabajo']];
+  function modoActual(q) { return q.data.mo_modo || S.set.mo_modo || 'porc'; }
+  function moExtra(q) {
+    var m = modoActual(q);
+    if (m === 'mueble') {
+      return '<label for="mo-monto">Mano de obra de este mueble (S/)</label><input type="number" inputmode="decimal" min="0" step="any" id="mo-monto" value="' + esc(q.data.mo_monto) + '">';
+    }
+    if (m === 'dia') {
+      return '<label for="mo-dias">Días de trabajo</label><input type="number" inputmode="decimal" min="0" step="any" id="mo-dias" value="' + esc(q.data.mo_dias) + '">' +
+        '<p class="note">Tarifa por día: S/ ' + esc(num(S.set.mo_dia)) + '. Se cambia en Mis precios.</p>';
+    }
+    if (m === 'm2') return '<p class="note">Tarifa: S/ ' + esc(num(S.set.mo_m2)) + ' por m² de piezas. Se cambia en Mis precios.</p>';
+    return '<p class="note">' + esc(num(S.set.mo)) + '% del material. Se cambia en Mis precios.</p>';
+  }
+  function tarjetaMO(q) {
+    var m = modoActual(q);
+    return '<section class="card"><h2>Mano de obra</h2><div class="stack" style="margin-top:12px"><div><label for="mo-modo">Forma de cobrar</label><select id="mo-modo">' +
+      MODOS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === m ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
+      '</select></div><div id="mo-extra">' + moExtra(q) + '</div></div></section>';
+  }
   function vistaEditor(id) {
     function montar() {
       var q = S.q;
@@ -214,18 +235,18 @@
         '<div><label for="cli">Cliente</label><input type="text" id="cli" value="' + esc(q.client) + '" placeholder="Nombre del cliente"></div>' +
         '<div><label for="mue">Mueble</label><input type="text" id="mue" value="' + esc(q.furniture) + '" placeholder="Ej: Closet 2 puertas"></div></div></section>' +
         '<section class="card"><div class="card-head"><h2>Piezas</h2><button type="button" class="primary" id="add">+ Agregar pieza</button></div>' +
-        '<p class="hint">Medidas en milímetros. En cantos, cuántos lados largos y cortos llevan tapacanto (0, 1 o 2).</p>' +
-        '<div class="tbl"><table><thead><tr><th>Pieza</th><th>Largo (mm)</th><th>Ancho (mm)</th><th>Cant.</th><th>Cantos largos</th><th>Cantos cortos</th><th></th></tr></thead><tbody id="piezas"></tbody></table></div>' +
+        '<p class="hint">Medidas en milímetros. Material: color uniforme o con vetas (las piezas con vetas no se giran). En cantos, cuántos lados largos y cortos llevan tapacanto (0, 1 o 2).</p>' +
+        '<div class="tbl"><table><thead><tr><th>Pieza</th><th>Material</th><th>Largo (mm)</th><th>Ancho (mm)</th><th>Cant.</th><th>Cantos largos</th><th>Cantos cortos</th><th></th></tr></thead><tbody id="piezas"></tbody></table></div>' +
         '<div id="avisos"></div></section>' +
         '<section class="card"><h2>Herrajes y extras</h2><p class="hint">Cantidades para este trabajo.</p><div class="fields">' +
         HW.map(function (h) {
           return '<div><label for="hw-' + h[0] + '">' + h[1] + '</label><input type="number" inputmode="decimal" min="0" step="any" id="hw-' + h[0] + '" data-hw="' + h[0] + '" value="' + esc(q.data.hw[h[0]]) + '"></div>';
-        }).join('') + '</div></section></div>' +
+        }).join('') + '</div></section>' + tarjetaMO(q) + '</div>' +
         '<aside class="side"><section class="card"><h2>Resumen de costos</h2><div id="planchas"></div><div class="lines" id="lineas" style="margin-top:10px"></div>' +
         '<div class="total"><small>Precio al cliente</small><strong id="total">S/ 0.00</strong><div class="per" id="info"></div></div>' +
         '<div class="stack" style="margin-top:14px">' +
         '<label class="check"><input type="checkbox" id="completas"' + (q.data.completas ? ' checked' : '') + '> Cobrar planchas completas</label>' +
-        '<label class="check"><input type="checkbox" id="rotar"' + (q.data.rotar ? ' checked' : '') + '> Permitir girar piezas (sin veta)</label>' +
+        '<label class="check"><input type="checkbox" id="rotar"' + (q.data.rotar ? ' checked' : '') + '> Permitir girar piezas de color uniforme</label>' +
         '<label class="check"><input type="checkbox" id="igv"' + (q.data.igv ? ' checked' : '') + '> Incluir IGV (18%)</label></div>' +
         '<div class="actions"><button type="button" class="primary" id="guardar"' + (puedeGuardar ? '' : ' disabled') + '>' + (q.id ? 'Guardar cambios' : 'Guardar cotización') + '</button>' +
         '<button type="button" id="copiar">Copiar para WhatsApp</button></div>' +
@@ -242,6 +263,7 @@
       $('#piezas').innerHTML = S.q.data.pieces.map(function (p, i) {
         return '<tr data-i="' + i + '">' +
           '<td><input type="text" data-f="n" value="' + esc(p.n) + '" aria-label="Nombre de la pieza"></td>' +
+          '<td><select data-f="m" aria-label="Tipo de melamina"><option value="u"' + (p.m === 'v' ? '' : ' selected') + '>Uniforme</option><option value="v"' + (p.m === 'v' ? ' selected' : '') + '>Con vetas</option></select></td>' +
           '<td><input type="number" inputmode="decimal" min="0" step="any" data-f="l" value="' + esc(p.l) + '" aria-label="Largo en mm"></td>' +
           '<td><input type="number" inputmode="decimal" min="0" step="any" data-f="w" value="' + esc(p.w) + '" aria-label="Ancho en mm"></td>' +
           '<td><input type="number" inputmode="numeric" min="0" step="1" data-f="q" value="' + esc(p.q) + '" aria-label="Cantidad"></td>' +
@@ -259,15 +281,15 @@
       var pl = '';
       if (r.plates.length) {
         pl = '<div class="plates"><div class="plates-title">Despiece: uso de cada plancha</div>' +
-          r.plates.map(function (pct, i) {
-            return '<div class="plate"><span>Plancha ' + (i + 1) + '</span><div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div><span>' + pct.toFixed(0) + '%</span></div>';
+          r.plates.map(function (pl, i) {
+            return '<div class="plate"><span>Plancha ' + (i + 1) + ' · ' + (pl.tipo === 'v' ? 'vetas' : 'uniforme') + '</span><div class="bar"><i style="width:' + pl.pct.toFixed(0) + '%"></i></div><span>' + pl.pct.toFixed(0) + '%</span></div>';
           }).join('') +
           '<div class="plates-sum">Piezas: ' + r.areaM2.toFixed(2) + ' m² · Sobrante: ' + r.sobranteM2.toFixed(2) + ' m²</div></div>';
       }
       $('#planchas').innerHTML = pl;
       var h = r.items.map(function (it) { return '<div class="line"><span>' + esc(it[0]) + '</span><span>' + money(it[1]) + '</span></div>'; }).join('');
       h += '<div class="line strong"><span>Material</span><span>' + money(r.material) + '</span></div>';
-      h += '<div class="line"><span>Mano de obra (' + num(S.set.mo) + '%)</span><span>' + money(r.mano) + '</span></div>';
+      h += '<div class="line"><span>' + esc(r.manoLabel) + '</span><span>' + money(r.mano) + '</span></div>';
       h += '<div class="line"><span>Margen (' + num(S.set.margen) + '%)</span><span>' + money(r.ganancia) + '</span></div>';
       if (q.data.igv) h += '<div class="line"><span>IGV (18%)</span><span>' + money(r.igv) + '</span></div>';
       $('#lineas').innerHTML = h;
@@ -295,7 +317,11 @@
         var t = e.target;
         if (ruta().name !== 'nueva') return;
         if (t.tagName === 'SELECT' && t.dataset.f && t.closest('#piezas')) {
-          q.data.pieces[parseInt(t.closest('tr').dataset.i, 10)][t.dataset.f] = num(t.value);
+          q.data.pieces[parseInt(t.closest('tr').dataset.i, 10)][t.dataset.f] = t.dataset.f === 'm' ? t.value : num(t.value);
+          recalc();
+        } else if (t.id === 'mo-modo') {
+          q.data.mo_modo = t.value;
+          $('#mo-extra').innerHTML = moExtra(q);
           recalc();
         }
       }
@@ -305,6 +331,8 @@
         if (t.id === 'cli') q.client = t.value;
         else if (t.id === 'mue') q.furniture = t.value;
         else if (t.dataset.hw) q.data.hw[t.dataset.hw] = num(t.value);
+        else if (t.id === 'mo-monto') q.data.mo_monto = num(t.value);
+        else if (t.id === 'mo-dias') q.data.mo_dias = num(t.value);
         else if (t.dataset.f && t.closest('#piezas')) {
           var i = parseInt(t.closest('tr').dataset.i, 10), f = t.dataset.f;
           q.data.pieces[i][f] = f === 'n' ? t.value : num(t.value);
@@ -319,7 +347,8 @@
         pintarPiezas(); recalc();
       });
       $('#add').addEventListener('click', function () {
-        q.data.pieces.push({ n: 'Pieza ' + (q.data.pieces.length + 1), l: 0, w: 0, q: 1, cl: 0, ca: 0 });
+        var prev = q.data.pieces[q.data.pieces.length - 1];
+        q.data.pieces.push({ n: 'Pieza ' + (q.data.pieces.length + 1), m: prev && prev.m === 'v' ? 'v' : 'u', l: 0, w: 0, q: 1, cl: 0, ca: 0 });
         pintarPiezas(); recalc();
         var f = $('#piezas').lastElementChild; if (f) f.querySelector('input').focus();
       });
@@ -360,8 +389,9 @@
         S.q = {
           id: r.data.id, client: r.data.client || '', furniture: r.data.furniture || '',
           data: {
-            pieces: d.pieces && d.pieces.length ? d.pieces : [{ n: 'Pieza 1', l: 0, w: 0, q: 1, cl: 0, ca: 0 }],
-            hw: Object.assign({}, Calc.DEFAULT_HW, d.hw || {}), igv: !!d.igv, completas: !!d.completas, rotar: !!d.rotar
+            pieces: d.pieces && d.pieces.length ? d.pieces : [{ n: 'Pieza 1', m: 'u', l: 0, w: 0, q: 1, cl: 0, ca: 0 }],
+            hw: Object.assign({}, Calc.DEFAULT_HW, d.hw || {}), igv: !!d.igv, completas: !!d.completas, rotar: !!d.rotar,
+            mo_modo: d.mo_modo || '', mo_monto: num(d.mo_monto), mo_dias: d.mo_dias != null ? num(d.mo_dias) : 1
           }
         };
         montar();
@@ -373,26 +403,42 @@
   }
 
   // ---------- pantalla: mis precios ----------
-  var PRECIOS = [
-    ['plancha', 'Plancha melamina 18 mm', 'S/ por plancha'], ['canto', 'Tapacanto', 'S/ por metro'],
+  var MELAMINA = [
+    ['plancha_u', 'Plancha color uniforme 18 mm', 'S/ por plancha'], ['plancha_v', 'Plancha con vetas 18 mm', 'S/ por plancha'],
+    ['canto_u', 'Tapacanto color uniforme', 'S/ por metro'], ['canto_v', 'Tapacanto con vetas', 'S/ por metro']
+  ];
+  var EXTRAS = [
     ['bisagra', 'Bisagra', 'S/ cada una'], ['corredera', 'Corredera', 'S/ por par'], ['jalador', 'Jalador', 'S/ cada uno'],
     ['led', 'Tira LED', 'S/ por metro'], ['fuente', 'Fuente LED', 'S/ cada una'], ['acrilico', 'Acrílico', 'S/ por m²']
   ];
-  var AJUSTES = [
-    ['pl', 'Largo de plancha (mm)'], ['pw', 'Ancho de plancha (mm)'], ['desp', 'Desperdicio de cortes (%)'],
-    ['mo', 'Mano de obra (% del material)'], ['margen', 'Margen de ganancia (%)']
+  var TALLER = [
+    ['pl', 'Largo de plancha (mm)'], ['pw', 'Ancho de plancha (mm)'], ['desp', 'Desperdicio de cortes (%)'], ['margen', 'Margen de ganancia (%)']
+  ];
+  var MANO = [
+    ['mo', 'Porcentaje del material (%)'], ['mo_m2', 'Tarifa por m² de piezas (S/)'], ['mo_dia', 'Tarifa por día de trabajo (S/)']
   ];
   function vistaPrecios() {
     function campo(g, k, label, unit, val) {
       return '<div><label for="' + g + '-' + k + '">' + esc(label) + (unit ? ' <span style="font-weight:400">(' + esc(unit) + ')</span>' : '') +
         '</label><input type="number" inputmode="decimal" min="0" step="any" id="' + g + '-' + k + '" data-g="' + g + '" data-k="' + k + '" value="' + esc(val) + '"></div>';
     }
+    function grupo(titulo, lista, g, datos) {
+      return '<h2 style="margin-top:18px">' + titulo + '</h2><div class="fields" style="margin-top:12px">' +
+        lista.map(function (x) { return campo(g, x[0], x[1], x[2] || '', datos[x[0]]); }).join('') + '</div>';
+    }
     var inner =
-      '<section class="card"><h2>Mis precios</h2><p class="hint">Se guardan en tu cuenta y se usan en todas tus cotizaciones.</p><div class="fields">' +
-      PRECIOS.map(function (p) { return campo('p', p[0], p[1], p[2], S.prices[p[0]]); }).join('') + '</div>' +
-      '<h2 style="margin-top:18px">Plancha y taller</h2><div class="fields" style="margin-top:12px">' +
-      AJUSTES.map(function (a) { return campo('s', a[0], a[1], '', S.set[a[0]]); }).join('') + '</div>' +
+      '<section class="card"><h2>Mis precios</h2><p class="hint">Se guardan en tu cuenta y se usan en todas tus cotizaciones.</p>' +
+      '<h2 style="margin-top:6px">Melamina</h2><div class="fields" style="margin-top:12px">' +
+      MELAMINA.map(function (x) { return campo('p', x[0], x[1], x[2], S.prices[x[0]]); }).join('') + '</div>' +
+      grupo('Herrajes y extras', EXTRAS, 'p', S.prices) +
+      grupo('Plancha y taller', TALLER, 's', S.set) +
       '<p class="note">Desperdicio de cortes: material que se pierde en el corte y en recortes inservibles. Con buen acomodo suele estar entre 5 y 15%.</p>' +
+      '<h2 style="margin-top:18px">Mano de obra</h2>' +
+      '<div style="margin-top:12px;max-width:340px"><label for="s-mo_modo">Forma de cobrar por defecto</label><select id="s-mo_modo">' +
+      MODOS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === (S.set.mo_modo || 'porc') ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
+      '</select></div>' +
+      '<div class="fields" style="margin-top:12px">' + MANO.map(function (x) { return campo('s', x[0], x[1], '', S.set[x[0]]); }).join('') + '</div>' +
+      '<p class="note">En cada cotización puedes cambiar la forma de cobrar. Por mueble o por días, el monto se escribe en la cotización.</p>' +
       '<div class="actions"><button type="button" class="primary" id="g-precios">Guardar precios</button></div><div class="msg" id="m-pre" aria-live="polite"></div></section>';
     shell('precios', inner);
     $('#g-precios').addEventListener('click', function () {
@@ -400,10 +446,11 @@
       root.querySelectorAll('input[data-g]').forEach(function (i) {
         (i.dataset.g === 'p' ? p : s)[i.dataset.k] = num(i.value);
       });
+      s.mo_modo = $('#s-mo_modo').value;
       var msg = $('#m-pre'); setMsg(msg, 'Guardando…');
       sb.from('settings').upsert({ user_id: S.session.user.id, prices: p, settings: s, updated_at: new Date().toISOString() }).then(function (r) {
         if (r.error) return setMsg(msg, errText(r.error), 'err');
-        S.prices = Object.assign({}, Calc.DEFAULT_PRICES, p); S.set = Object.assign({}, Calc.DEFAULT_SET, s);
+        S.prices = Calc.normPrices(p); S.set = Object.assign({}, Calc.DEFAULT_SET, s);
         setMsg(msg, 'Precios guardados.', 'ok');
       });
     });

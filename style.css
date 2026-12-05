@@ -74,7 +74,7 @@ button:hover:not(:disabled) { filter: brightness(0.96); }
 
 /* Tabla de piezas */
 .tbl { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; min-width: 620px; font-variant-numeric: tabular-nums; }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-variant-numeric: tabular-nums; }
 th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; padding: 0 6px 6px; }
 td { padding: 4px 6px; vertical-align: middle; }
 td input, td select { padding: 7px 8px; }
@@ -96,7 +96,7 @@ td.x { width: 34px; }
 .check input { width: 18px; height: 18px; accent-color: var(--accent); }
 .plates { margin: 12px 0 4px; }
 .plates-title { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
-.plate { display: grid; grid-template-columns: 78px minmax(0, 1fr) 40px; align-items: center; gap: 8px; font-size: 0.85rem; padding: 3px 0; font-variant-numeric: tabular-nums; }
+.plate { display: grid; grid-template-columns: 150px minmax(0, 1fr) 40px; align-items: center; gap: 8px; font-size: 0.85rem; padding: 3px 0; font-variant-numeric: tabular-nums; }
 .plate .bar { background: var(--surface-2); border-radius: 4px; height: 10px; overflow: hidden; }
 .plate .bar i { display: block; height: 100%; background: var(--accent); }
 .plate span:last-child { text-align: right; }
@@ -113,3 +113,7 @@ td.x { width: 34px; }
 .qrow .acts button { padding: 6px 10px; font-size: 0.8rem; }
 .empty { text-align: center; padding: 28px 8px; color: var(--muted); }
 @media (prefers-reduced-motion: no-preference) { button { transition: filter 0.15s; } }
+
+/* Selector de material en la tabla de piezas: que se lea completo en celular */
+td select[data-f="m"] { min-width: 112px; }
+td select[data-f="cl"], td select[data-f="ca"] { min-width: 64px; }
