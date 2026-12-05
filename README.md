@@ -84,9 +84,9 @@ select email, trial_ends_at, paid_until from public.profiles order by created_at
 
 Cuando tengas unos 10 o 15 clientes de pago, conviene automatizar el cobro con Culqi, Niubiz o Mercado Pago. Eso se agrega como una etapa nueva.
 
-## Paso 8. Inicio de sesión con Google (opcional)
+## Paso 8. Inicio de sesión con Google (opcional, no incluido por ahora)
 
-El botón ya está en la pantalla, pero Google necesita configurarse: en Supabase, **Authentication**, **Sign In / Providers**, **Google**, y sigue las instrucciones que muestra para crear las credenciales en Google Cloud. Si no lo configuras, el botón avisa que no está activado. Puedes quitarlo borrando el botón "Continuar con Google" en `app.js`.
+La app entra con correo y contraseña. Si más adelante quieres agregar Google, primero hay que activarlo en Supabase (**Authentication**, **Sign In / Providers**, **Google**) y luego agregar el botón a la pantalla. Pídelo cuando lo necesites.
 
 ## Antes de abrirla al público
 

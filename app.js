@@ -108,7 +108,6 @@
       '<div><label for="pw">Contraseña</label><input type="password" id="pw" autocomplete="current-password" required minlength="6"></div>' +
       '<div class="actions" style="margin:0"><button type="submit" class="primary" id="b-in">Entrar</button><button type="button" id="b-up">Crear cuenta</button></div>' +
       '<div class="msg" id="m-auth" aria-live="polite"></div></form>' +
-      '<button type="button" id="b-g">Continuar con Google</button>' +
       '<button type="button" class="link" id="b-reset">Olvidé mi contraseña</button></div>';
     var msg = $('#m-auth');
     function datos() { return { email: $('#em').value.trim(), password: $('#pw').value }; }
@@ -127,10 +126,6 @@
         if (r.error) return setMsg(msg, errText(r.error), 'err');
         if (!r.data.session) setMsg(msg, 'Cuenta creada. Revisa tu correo para confirmarla y luego entra.', 'ok');
       });
-    });
-    $('#b-g').addEventListener('click', function () {
-      sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } })
-        .then(function (r) { if (r.error) setMsg(msg, 'Google aún no está activado en este proyecto.', 'err'); });
     });
     $('#b-reset').addEventListener('click', function () {
       var email = $('#em').value.trim();
