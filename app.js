@@ -86,7 +86,7 @@
   function go(path) { location.hash = '#/' + path; }
 
   function shell(active, inner) {
-    var links = [['cotizaciones', 'Cotizaciones'], ['nueva', 'Nueva'], ['precios', 'Mis precios'], ['cuenta', 'Mi cuenta']];
+    var links = [['cotizaciones', 'Cotizaciones'], ['nueva', 'Nueva'], ['probadores', 'Probador'], ['precios', 'Mis precios'], ['cuenta', 'Mi cuenta']];
     var nav = links.map(function (l) {
       return '<a href="#/' + l[0] + '"' + (active === l[0] ? ' aria-current="page"' : '') + '>' + l[1] + '</a>';
     }).join('');
@@ -160,6 +160,7 @@
           '<div class="s">' + esc(q.client || 'Sin cliente') + ' · ' + f + '</div></div>' +
           '<div class="tot">' + money(q.total) + '</div>' +
           '<div class="acts"><button type="button" data-open="' + q.id + '">Abrir</button>' +
+          '<button type="button" data-prop="' + q.id + '">Propuesta</button>' +
           '<button type="button" data-dup="' + q.id + '">Duplicar</button>' +
           '<button type="button" data-del="' + q.id + '">Borrar</button></div></div>';
       }).join('');
@@ -170,6 +171,7 @@
       var b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.open) return go('nueva/' + b.dataset.open);
+      if (b.dataset.prop) return go('propuesta/' + b.dataset.prop);
       if (b.dataset.dup) {
         var orig = S.quotes.filter(function (q) { return q.id === b.dataset.dup; })[0];
         if (!orig) return;
@@ -234,6 +236,17 @@
         '<section class="card"><h2>Trabajo</h2><div class="row2" style="margin-top:12px">' +
         '<div><label for="cli">Cliente</label><input type="text" id="cli" value="' + esc(q.client) + '" placeholder="Nombre del cliente"></div>' +
         '<div><label for="mue">Mueble</label><input type="text" id="mue" value="' + esc(q.furniture) + '" placeholder="Ej: Closet 2 puertas"></div></div></section>' +
+        '<details class="card" id="plantilla"><summary>Plantilla: armar las piezas automáticamente</summary><div class="stack" style="margin-top:12px">' +
+        '<p class="hint" style="margin:0">Escribe las medidas y se llenan las piezas, las bisagras y los jaladores. Reemplaza las piezas actuales. Es un punto de partida: revisa y ajusta. No incluye fondo de hardboard ni cajones.</p>' +
+        '<div class="row2"><div><label for="pl-tipo">Mueble</label><select id="pl-tipo">' +
+        Object.keys(window.Plantillas.PLANTILLAS).map(function (k) { return '<option value="' + k + '">' + window.Plantillas.PLANTILLAS[k].nombre + '</option>'; }).join('') +
+        '</select></div><div><label for="pl-mel">Melamina</label><select id="pl-mel"><option value="u">Todo color uniforme</option><option value="pv">Puertas con vetas</option><option value="v">Todo con vetas</option></select></div></div>' +
+        '<div class="fields"><div><label for="pl-a">Ancho (mm)</label><input type="number" inputmode="decimal" min="0" id="pl-a" value="1200"></div>' +
+        '<div><label for="pl-h">Alto (mm)</label><input type="number" inputmode="decimal" min="0" id="pl-h" value="2000"></div>' +
+        '<div><label for="pl-f">Fondo (mm)</label><input type="number" inputmode="decimal" min="0" id="pl-f" value="550"></div>' +
+        '<div id="pl-pr" style="display:contents"><div><label for="pl-p">Puertas</label><input type="number" inputmode="numeric" min="0" id="pl-p" value="2"></div>' +
+        '<div><label for="pl-r">Repisas</label><input type="number" inputmode="numeric" min="0" id="pl-r" value="3"></div></div></div>' +
+        '<div class="actions" style="margin:0"><button type="button" class="primary" id="pl-armar">Armar piezas</button></div><div class="msg" id="pl-msg" aria-live="polite"></div></div></details>' +
         '<section class="card"><div class="card-head"><h2>Piezas</h2><button type="button" class="primary" id="add">+ Agregar pieza</button></div>' +
         '<p class="hint">Medidas en milímetros. Material: color uniforme o con vetas (las piezas con vetas no se giran). En cantos, cuántos lados largos y cortos llevan tapacanto (0, 1 o 2).</p>' +
         '<div class="tbl"><table><thead><tr><th>Pieza</th><th>Material</th><th>Largo (mm)</th><th>Ancho (mm)</th><th>Cant.</th><th>Cantos largos</th><th>Cantos cortos</th><th></th></tr></thead><tbody id="piezas"></tbody></table></div>' +
@@ -249,7 +262,7 @@
         '<label class="check"><input type="checkbox" id="rotar"' + (q.data.rotar ? ' checked' : '') + '> Permitir girar piezas de color uniforme</label>' +
         '<label class="check"><input type="checkbox" id="igv"' + (q.data.igv ? ' checked' : '') + '> Incluir IGV (18%)</label></div>' +
         '<div class="actions"><button type="button" class="primary" id="guardar"' + (puedeGuardar ? '' : ' disabled') + '>' + (q.id ? 'Guardar cambios' : 'Guardar cotización') + '</button>' +
-        '<button type="button" id="copiar">Copiar para WhatsApp</button></div>' +
+        '<button type="button" id="copiar">Copiar para WhatsApp</button><button type="button" id="prop">Propuesta para el cliente</button></div>' +
         (puedeGuardar ? '' : '<p class="note">Tu prueba terminó: activa tu cuenta para guardar.</p>') +
         '<div class="msg" id="msg" aria-live="polite"></div><textarea id="fb" rows="7" hidden style="width:100%;margin-top:8px"></textarea>' +
         '</section></aside></div>';
@@ -352,6 +365,32 @@
         pintarPiezas(); recalc();
         var f = $('#piezas').lastElementChild; if (f) f.querySelector('input').focus();
       });
+      var Pl = window.Plantillas;
+      function plRelleno() {
+        var def = Pl.PLANTILLAS[$('#pl-tipo').value];
+        $('#pl-a').value = def.a; $('#pl-h').value = def.h; $('#pl-f').value = def.f; $('#pl-p').value = def.p; $('#pl-r').value = def.r;
+        $('#pl-pr').style.display = def.puertas ? 'contents' : 'none';
+      }
+      $('#pl-tipo').addEventListener('change', plRelleno);
+      $('#pl-armar').addEventListener('click', function () {
+        var b = this, msg = $('#pl-msg');
+        var hay = q.data.pieces.some(function (p) { return num(p.l) > 0 && num(p.w) > 0; });
+        if (hay && b.dataset.armed !== '1') {
+          b.dataset.armed = '1'; b.textContent = 'Reemplazar las piezas actuales: toca otra vez';
+          setTimeout(function () { if (b.isConnected) { b.dataset.armed = ''; b.textContent = 'Armar piezas'; } }, 3500);
+          return;
+        }
+        b.dataset.armed = ''; b.textContent = 'Armar piezas';
+        var res = Pl.generar($('#pl-tipo').value, { a: $('#pl-a').value, h: $('#pl-h').value, f: $('#pl-f').value, p: $('#pl-p').value, r: $('#pl-r').value, melamina: $('#pl-mel').value });
+        if (!res || !res.pieces.length) return setMsg(msg, 'Revisa las medidas: ancho, alto y fondo deben ser mayores que cero.', 'err');
+        q.data.pieces = res.pieces;
+        q.data.hw.bisagra = res.hw.bisagra; q.data.hw.jalador = res.hw.jalador;
+        $('#hw-bisagra').value = res.hw.bisagra; $('#hw-jalador').value = res.hw.jalador;
+        if (!q.furniture.trim()) { q.furniture = res.nombre; $('#mue').value = res.nombre; }
+        pintarPiezas(); recalc();
+        setMsg(msg, 'Listo. Revisa y ajusta las medidas si hace falta.', 'ok');
+      });
+      $('#prop').addEventListener('click', function () { go('propuesta'); });
       $('#copiar').addEventListener('click', function () {
         var msg = $('#msg');
         function manual() {
@@ -382,6 +421,8 @@
       });
     }
 
+    if (S.keep && S.q && ((id && S.q.id === id) || (!id && !S.q.id))) { S.keep = false; return montar(); }
+    S.keep = false;
     if (id) {
       sb.from('quotes').select('*').eq('id', id).maybeSingle().then(function (r) {
         if (!r.data) { S.q = nuevaCotizacion(); return montar(); }
@@ -414,6 +455,7 @@
   var TALLER = [
     ['pl', 'Largo de plancha (mm)'], ['pw', 'Ancho de plancha (mm)'], ['desp', 'Desperdicio de cortes (%)'], ['margen', 'Margen de ganancia (%)']
   ];
+  var PROPUESTA = [['adelanto', 'Adelanto para iniciar (%)'], ['validez', 'Validez de la propuesta (días)']];
   var MANO = [
     ['mo', 'Porcentaje del material (%)'], ['mo_m2', 'Tarifa por m² de piezas (S/)'], ['mo_dia', 'Tarifa por día de trabajo (S/)']
   ];
@@ -439,14 +481,33 @@
       '</select></div>' +
       '<div class="fields" style="margin-top:12px">' + MANO.map(function (x) { return campo('s', x[0], x[1], '', S.set[x[0]]); }).join('') + '</div>' +
       '<p class="note">En cada cotización puedes cambiar la forma de cobrar. Por mueble o por días, el monto se escribe en la cotización.</p>' +
+      '<h2 style="margin-top:18px">Datos del taller</h2><p class="hint">Salen en la propuesta para el cliente y en el probador de colores.</p>' +
+      '<div class="row2"><div><label for="t-nombre">Nombre del taller</label><input type="text" id="t-nombre" value="' + esc(S.set.taller_nombre || '') + '"></div>' +
+      '<div><label for="t-tel">Teléfono o WhatsApp</label><input type="text" id="t-tel" inputmode="tel" value="' + esc(S.set.taller_tel || '') + '"></div></div>' +
+      '<div style="margin-top:12px"><label for="t-cond">Condiciones de la propuesta</label><textarea id="t-cond" rows="4" placeholder="Ej: Se inicia con el adelanto. Entrega en 15 días hábiles. Garantía de 6 meses.">' + esc(S.set.condiciones || '') + '</textarea></div>' +
+      '<div style="margin-top:12px"><label for="t-logo">Logo (PNG o JPG)</label><input type="file" id="t-logo" accept="image/*"><div id="t-logo-prev" style="margin-top:8px"></div></div>' +
+      '<div class="fields" style="margin-top:12px">' + PROPUESTA.map(function (x) { return campo('s', x[0], x[1], '', S.set[x[0]]); }).join('') + '</div>' +
       '<div class="actions"><button type="button" class="primary" id="g-precios">Guardar precios</button></div><div class="msg" id="m-pre" aria-live="polite"></div></section>';
     shell('precios', inner);
+    var logoTmp = S.set.logo || '';
+    function pintarLogo() {
+      $('#t-logo-prev').innerHTML = logoTmp ? '<img src="' + esc(logoTmp) + '" alt="Logo" style="max-height:64px;max-width:200px;display:block"><button type="button" class="link" id="t-logo-quitar" style="margin-top:6px">Quitar logo</button>' : '';
+      var q = $('#t-logo-quitar'); if (q) q.addEventListener('click', function () { logoTmp = ''; pintarLogo(); });
+    }
+    pintarLogo();
+    $('#t-logo').addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0]; if (!f) return;
+      window.Extras.procesarImagen(f, 240, 80000).then(function (r) { logoTmp = r.url; pintarLogo(); },
+        function (err) { setMsg($('#m-pre'), err.message, 'err'); });
+    });
     $('#g-precios').addEventListener('click', function () {
       var p = {}, s = {};
       root.querySelectorAll('input[data-g]').forEach(function (i) {
         (i.dataset.g === 'p' ? p : s)[i.dataset.k] = num(i.value);
       });
       s.mo_modo = $('#s-mo_modo').value;
+      s.taller_nombre = $('#t-nombre').value.trim(); s.taller_tel = $('#t-tel').value.trim();
+      s.condiciones = $('#t-cond').value.trim(); s.logo = logoTmp;
       var msg = $('#m-pre'); setMsg(msg, 'Guardando…');
       sb.from('settings').upsert({ user_id: S.session.user.id, prices: p, settings: s, updated_at: new Date().toISOString() }).then(function (r) {
         if (r.error) return setMsg(msg, errText(r.error), 'err');
@@ -480,11 +541,15 @@
   // ---------- enrutador ----------
   function pintar() {
     if (!sb) { root.innerHTML = '<div class="card narrow"><h1>Falta configurar</h1><p>Abre <code>config.js</code> y escribe la dirección y la clave de tu proyecto de Supabase.</p></div>'; return; }
+    var r0 = ruta();
+    if (r0.name === 'ver') return window.Extras.vistaVer(r0.id);
     if (!S.session) return vistaEntrar();
     var r = ruta();
     if (r.name === 'nueva') return vistaEditor(r.id);
     if (r.name === 'precios') return vistaPrecios();
     if (r.name === 'cuenta') return vistaCuenta();
+    if (r.name === 'probadores') return window.Extras.vistaProbadores();
+    if (r.name === 'propuesta') return window.Extras.vistaPropuesta(r.id);
     if (r.name !== 'cotizaciones') return go('cotizaciones');
     return vistaLista();
   }
@@ -495,7 +560,11 @@
     Promise.all([cargarPerfilYAjustes(), cargarCotizaciones()]).then(pintar, pintar);
   }
 
-  window.addEventListener('hashchange', function () { if (S.session) pintar(); });
+  window.App = {
+    S: S, sb: sb, root: root, esc: esc, money: money, num: num, $: $, setMsg: setMsg, go: go,
+    errText: errText, cuentaActiva: cuentaActiva, shell: shell
+  };
+  window.addEventListener('hashchange', function () { if (S.session || ruta().name === 'ver') pintar(); });
   if (!sb) return pintar();
   sb.auth.getSession().then(function (r) { entrar(r.data.session); });
   sb.auth.onAuthStateChange(function (ev, session) {

@@ -12,7 +12,8 @@
   };
   var DEFAULT_SET = {
     pl: 2440, pw: 1830, desp: 10, margen: 20,
-    mo_modo: 'porc', mo: 50, mo_m2: 120, mo_dia: 100
+    mo_modo: 'porc', mo: 50, mo_m2: 120, mo_dia: 100,
+    adelanto: 50, validez: 15
   };
   var DEFAULT_HW = { bisagra: 0, corredera: 0, jalador: 0, led: 0, fuente: 0, acrilico: 0 };
   var KERF = 4; // mm de corte entre piezas

@@ -12,6 +12,10 @@ Archivos de esta carpeta:
 | `app.js` | Las pantallas, el registro de usuarios y el guardado |
 | `config.js` | **Tus datos**: dirección de Supabase, precio mensual, datos de pago |
 | `schema.sql` | La base de datos, con reglas para que cada usuario vea solo lo suyo |
+| `probador.sql` | La tabla del probador de colores (se ejecuta después de `schema.sql`) |
+| `plantillas.js` | Plantillas de muebles: closet, mueble bajo y escritorio |
+| `tinte.js` | Cambio de color de la imagen del probador |
+| `extras.js` | Pantallas de la propuesta para el cliente y del probador de colores |
 
 ## Paso 1. Crea las cuentas (gratis)
 
@@ -27,6 +31,7 @@ Revisa en cada sitio sus planes y límites actuales antes de depender de ellos.
 2. Espera a que termine de crearse.
 3. En el menú izquierdo abre **SQL Editor**, toca **New query**, pega todo el contenido de `schema.sql` y toca **Run**. Debe decir que terminó sin errores.
 4. Si ya lo ejecutaste antes, o tu proyecto ya traía una tabla `profiles`, no pasa nada: el archivo se puede ejecutar de nuevo y reutiliza lo que ya existe.
+5. Haz lo mismo con `probador.sql` (pegar y **Run**). Crea la tabla del probador de colores. Sin este paso, la pantalla "Probador" no podrá guardar.
 
 ## Paso 3. Conecta la app con tu base de datos
 
@@ -102,3 +107,13 @@ Las reglas están en la base de datos (`schema.sql`), no solo en la pantalla:
 - Cada usuario solo puede ver, editar y borrar sus propias cotizaciones y precios.
 - Nadie puede cambiar sus propias fechas de prueba o de pago; eso solo lo haces tú desde Supabase.
 - Cuando vence la prueba, la base de datos rechaza guardar cotizaciones nuevas, aunque alguien intente saltarse la pantalla.
+
+## Funciones para vender
+
+- **Plantillas**: en "Nueva", abre "Plantilla", escribe ancho, alto y fondo, y se arman las piezas, bisagras y jaladores. Es un punto de partida: revisa y ajusta. No incluye fondo de hardboard ni cajones.
+- **Propuesta para el cliente**: botón "Propuesta para el cliente" en la cotización (o "Propuesta" en la lista). Muestra logo, datos del taller, lo que incluye, precio, adelanto y condiciones, sin costos internos. Se imprime o se guarda como PDF desde la ventana de impresión. Los datos del taller se llenan en **Mis precios**, sección "Datos del taller".
+- **Probador de colores**: en "Probador" el taller sube una imagen PNG del mueble con fondo transparente, elige los colores y obtiene un enlace. El cliente final lo abre sin crear cuenta, cambia el color y pide la cotización por WhatsApp. El tinte conserva luces y sombras; funciona bien con colores lisos y no reproduce la textura de la veta.
+
+### Privacidad del probador
+
+Cada enlace lleva un código largo imposible de adivinar. Nadie puede ver la lista de probadores de otros talleres: la base de datos solo entrega un probador a quien conoce su código. Quien tenga el enlace puede verlo, así que compártelo solo con tus clientes.
