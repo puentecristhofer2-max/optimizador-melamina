@@ -31,7 +31,7 @@ Revisa en cada sitio sus planes y límites actuales antes de depender de ellos.
 2. Espera a que termine de crearse.
 3. En el menú izquierdo abre **SQL Editor**, toca **New query**, pega todo el contenido de `schema.sql` y toca **Run**. Debe decir que terminó sin errores.
 4. Si ya lo ejecutaste antes, o tu proyecto ya traía una tabla `profiles`, no pasa nada: el archivo se puede ejecutar de nuevo y reutiliza lo que ya existe.
-5. Haz lo mismo con `probador.sql` (pegar y **Run**). Crea la tabla del probador de colores. Sin este paso, la pantalla "Probador" no podrá guardar.
+5. Si al guardar te sale **permission denied for table**, vuelve a ejecutar `schema.sql` (ahora incluye los permisos). Haz lo mismo con `probador.sql` (pegar y **Run**). Crea la tabla del probador de colores. Sin este paso, la pantalla "Probador" no podrá guardar.
 
 ## Paso 3. Conecta la app con tu base de datos
 

@@ -96,6 +96,15 @@ create policy "editar cotizaciones con cuenta activa" on public.quotes
 create policy "borrar mis cotizaciones" on public.quotes
   for delete using (auth.uid() = user_id);
 
+-- 5) Permisos de acceso a las tablas. Las reglas de arriba dicen QUÉ filas ve cada usuario; esto le
+-- da permiso al rol de la app para tocar las tablas. Sin esto Supabase responde "permission denied".
+-- El usuario solo puede LEER su perfil: nunca modificarlo (así no puede cambiarse las fechas de pago).
+grant usage on schema public to anon, authenticated;
+grant select on public.profiles to authenticated;
+grant select, insert, update, delete on public.settings to authenticated;
+grant select, insert, update, delete on public.quotes to authenticated;
+grant execute on function public.cuenta_activa() to authenticated;
+
 -- ACTIVAR UN PAGO (ejecútalo en el SQL Editor cuando un cliente te pague; cambia el correo):
 --   update public.profiles
 --   set paid_until = greatest(coalesce(paid_until, now()), now()) + interval '30 days'

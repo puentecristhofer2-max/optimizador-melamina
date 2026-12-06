@@ -43,3 +43,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.obtener_probador(uuid) from public;
 grant execute on function public.obtener_probador(uuid) to anon, authenticated;
+
+-- Permiso de acceso a la tabla (sin esto Supabase responde "permission denied").
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.probadores to authenticated;
