@@ -198,7 +198,7 @@
   }
 
   // ---------- pantalla: editor de cotización ----------
-  var OPC_CANTO = [['0,0', 'Sin canto'], ['1,0', '1 delgado'], ['2,0', '2 delgados'], ['0,1', '1 grueso'], ['0,2', '2 gruesos'], ['1,1', '1 grueso + 1 delgado']];
+  var OPC_CANTO = [['0,0', 'Ningún lado'], ['1,0', '1 lado delgado (el otro sin canto)'], ['2,0', '2 lados delgados'], ['0,1', '1 lado grueso (el otro sin canto)'], ['0,2', '2 lados gruesos'], ['1,1', '1 grueso + 1 delgado']];
   function selectLados(d, g) {
     var v = (Calc.num(d)) + ',' + (Calc.num(g));
     return OPC_CANTO.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');

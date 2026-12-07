@@ -183,3 +183,4 @@ textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; 
 #piezas select[data-lado]{min-width:196px}
 #piezas input[type=number]{min-width:78px}
 #piezas input[type=text]{min-width:120px}
+#piezas select[data-lado]{min-width:260px}
