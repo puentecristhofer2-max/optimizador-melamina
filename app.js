@@ -198,8 +198,10 @@
   }
 
   // ---------- pantalla: editor de cotización ----------
-  function selectLados(sel) {
-    return [0, 1, 2].map(function (n) { return '<option value="' + n + '"' + (n === sel ? ' selected' : '') + '>' + n + '</option>'; }).join('');
+  var OPC_CANTO = [['0,0', 'Sin canto'], ['1,0', '1 delgado'], ['2,0', '2 delgados'], ['0,1', '1 grueso'], ['0,2', '2 gruesos'], ['1,1', '1 grueso + 1 delgado']];
+  function selectLados(d, g) {
+    var v = (Calc.num(d)) + ',' + (Calc.num(g));
+    return OPC_CANTO.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === v ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
   }
   var HW = [
     ['bisagra', 'Bisagras (unid.)'], ['corredera', 'Correderas (pares)'], ['jalador', 'Jaladores (unid.)'],
@@ -248,8 +250,8 @@
         '<div><label for="pl-r">Repisas</label><input type="number" inputmode="numeric" min="0" id="pl-r" value="3"></div></div></div>' +
         '<div class="actions" style="margin:0"><button type="button" class="primary" id="pl-armar">Armar piezas</button></div><div class="msg" id="pl-msg" aria-live="polite"></div></div></details>' +
         '<section class="card"><div class="card-head"><h2>Piezas</h2><button type="button" class="primary" id="add">+ Agregar pieza</button></div>' +
-        '<p class="hint">Medidas en milímetros. Material: color uniforme o con vetas (las piezas con vetas no se giran). En cantos, elige delgado o grueso y cuántos lados largos y cortos llevan tapacanto (0, 1 o 2).</p>' +
-        '<div class="tbl"><table><thead><tr><th>Pieza</th><th>Material</th><th>Largo (mm)</th><th>Ancho (mm)</th><th>Cant.</th><th>Tipo de canto</th><th>Cantos largos</th><th>Cantos cortos</th><th></th></tr></thead><tbody id="piezas"></tbody></table></div>' +
+        '<p class="hint">Medidas en milímetros. Material: color uniforme o con vetas (las piezas con vetas no se giran). En cantos, en cada lado largo y corto elige si lleva tapacanto delgado, grueso o uno de cada uno.</p>' +
+        '<div class="tbl"><table><thead><tr><th>Pieza</th><th>Material</th><th>Cant.</th><th>Largo (mm)</th><th>Ancho (mm)</th><th>Cantos en lados largos</th><th>Cantos en lados cortos</th><th></th></tr></thead><tbody id="piezas"></tbody></table></div>' +
         '<div id="avisos"></div></section>' +
         '<section class="card"><h2>Herrajes y extras</h2><p class="hint">Cantidades para este trabajo.</p><div class="fields">' +
         HW.map(function (h) {
@@ -273,16 +275,16 @@
     }
 
     function pintarPiezas() {
+      S.q.data.pieces = S.q.data.pieces.map(Calc.normPieza);
       $('#piezas').innerHTML = S.q.data.pieces.map(function (p, i) {
         return '<tr data-i="' + i + '">' +
           '<td><input type="text" data-f="n" value="' + esc(p.n) + '" aria-label="Nombre de la pieza"></td>' +
           '<td><select data-f="m" aria-label="Tipo de melamina"><option value="u"' + (p.m === 'v' ? '' : ' selected') + '>Uniforme</option><option value="v"' + (p.m === 'v' ? ' selected' : '') + '>Con vetas</option></select></td>' +
+          '<td><input type="number" inputmode="numeric" min="0" step="1" data-f="q" value="' + esc(p.q) + '" aria-label="Cantidad"></td>' +
           '<td><input type="number" inputmode="decimal" min="0" step="any" data-f="l" value="' + esc(p.l) + '" aria-label="Largo en mm"></td>' +
           '<td><input type="number" inputmode="decimal" min="0" step="any" data-f="w" value="' + esc(p.w) + '" aria-label="Ancho en mm"></td>' +
-          '<td><input type="number" inputmode="numeric" min="0" step="1" data-f="q" value="' + esc(p.q) + '" aria-label="Cantidad"></td>' +
-          '<td><select data-f="ct" aria-label="Tipo de tapacanto"><option value="d"' + (p.ct === 'g' ? '' : ' selected') + '>Delgado</option><option value="g"' + (p.ct === 'g' ? ' selected' : '') + '>Grueso</option></select></td>' +
-          '<td><select data-f="cl" aria-label="Cantos en lados largos">' + selectLados(p.cl) + '</select></td>' +
-          '<td><select data-f="ca" aria-label="Cantos en lados cortos">' + selectLados(p.ca) + '</select></td>' +
+          '<td><select data-lado="l" aria-label="Cantos en lados largos">' + selectLados(p.cl, p.clg) + '</select></td>' +
+          '<td><select data-lado="a" aria-label="Cantos en lados cortos">' + selectLados(p.ca, p.cag) + '</select></td>' +
           '<td class="x"><button type="button" class="del" data-del="' + i + '" aria-label="Quitar pieza">✕</button></td></tr>';
       }).join('');
     }
@@ -330,8 +332,12 @@
       function onChange(e) {
         var t = e.target;
         if (ruta().name !== 'nueva') return;
-        if (t.tagName === 'SELECT' && t.dataset.f && t.closest('#piezas')) {
-          q.data.pieces[parseInt(t.closest('tr').dataset.i, 10)][t.dataset.f] = (t.dataset.f === 'm' || t.dataset.f === 'ct') ? t.value : num(t.value);
+        if (t.tagName === 'SELECT' && t.dataset.lado && t.closest('#piezas')) {
+          var pz = q.data.pieces[parseInt(t.closest('tr').dataset.i, 10)], par = t.value.split(',');
+          if (t.dataset.lado === 'l') { pz.cl = num(par[0]); pz.clg = num(par[1]); } else { pz.ca = num(par[0]); pz.cag = num(par[1]); }
+          recalc();
+        } else if (t.tagName === 'SELECT' && t.dataset.f && t.closest('#piezas')) {
+          q.data.pieces[parseInt(t.closest('tr').dataset.i, 10)][t.dataset.f] = t.dataset.f === 'm' ? t.value : num(t.value);
           recalc();
         } else if (t.id === 'mo-modo') {
           q.data.mo_modo = t.value;
@@ -362,7 +368,7 @@
       });
       $('#add').addEventListener('click', function () {
         var prev = q.data.pieces[q.data.pieces.length - 1];
-        q.data.pieces.push({ n: 'Pieza ' + (q.data.pieces.length + 1), m: prev && prev.m === 'v' ? 'v' : 'u', ct: prev && prev.ct === 'g' ? 'g' : 'd', l: 0, w: 0, q: 1, cl: 0, ca: 0 });
+        q.data.pieces.push({ n: 'Pieza ' + (q.data.pieces.length + 1), m: prev && prev.m === 'v' ? 'v' : 'u', l: 0, w: 0, q: 1, cl: 0, ca: 0, clg: 0, cag: 0 });
         pintarPiezas(); recalc();
         var f = $('#piezas').lastElementChild; if (f) f.querySelector('input').focus();
       });

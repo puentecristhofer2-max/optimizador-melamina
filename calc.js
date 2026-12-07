@@ -34,6 +34,15 @@
     return o;
   }
 
+  // Cantos de una pieza: cuántos lados delgados (cl, ca) y gruesos (clg, cag) en largos y cortos.
+  // Las cotizaciones viejas usaban un solo tipo por pieza (ct = 'g' grueso): se convierten aquí.
+  function normPieza(p) {
+    var o = Object.assign({}, p);
+    if (o.ct === 'g') { o.clg = num(o.clg) + num(o.cl); o.cag = num(o.cag) + num(o.ca); o.cl = 0; o.ca = 0; }
+    delete o.ct;
+    return o;
+  }
+
   // Acomodo simple por estantes: piezas de mayor a menor altura, en filas dentro de cada plancha.
   function pack(pieces, PL, PW, rotar) {
     var list = [], plates = [], unfit = 0;
@@ -84,8 +93,9 @@
       var l = num(p.l), w = num(p.w), c = num(p.q);
       g.pieces.push(p);
       g.area += l * w * c;
-      var mm = (num(p.cl) * l + num(p.ca) * w) * c;
-      if (p.ct === 'g') g.cantoG += mm; else g.canto += mm;
+      var np = normPieza(p);
+      g.canto += (num(np.cl) * l + num(np.ca) * w) * c;
+      g.cantoG += (num(np.clg) * l + num(np.cag) * w) * c;
       if (l > 0 && w > 0 && maxSide > 0) {
         var rot = q.rotar && t === 'u';
         var cabe = rot ? (Math.max(l, w) <= maxSide && Math.min(l, w) <= minSide) : (l <= PL && w <= PW);
@@ -164,7 +174,7 @@
 
   var api = {
     DEFAULT_PRICES: DEFAULT_PRICES, DEFAULT_SET: DEFAULT_SET, DEFAULT_HW: DEFAULT_HW,
-    num: num, normPrices: normPrices, pack: pack, calcular: calcular
+    num: num, normPieza: normPieza, normPrices: normPrices, pack: pack, calcular: calcular
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Calc = api;

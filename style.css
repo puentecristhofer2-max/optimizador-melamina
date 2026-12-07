@@ -177,3 +177,9 @@ textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; 
 .sw { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line); padding: 0; cursor: pointer; }
 .sw.sel { outline: 3px solid var(--accent); outline-offset: 2px; }
 .sw-orig { background: repeating-conic-gradient(var(--surface-2) 0% 25%, var(--surface) 0% 50%) 50% / 12px 12px; }
+
+/* desplegables de tapacanto (delgado / grueso) */
+#piezas select[data-lado]{min-width:176px}
+#piezas select[data-lado]{min-width:196px}
+#piezas input[type=number]{min-width:78px}
+#piezas input[type=text]{min-width:120px}

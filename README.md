@@ -111,7 +111,7 @@ Las reglas están en la base de datos (`schema.sql`), no solo en la pantalla:
 
 ## Funciones para vender
 
-- **Tapacanto delgado y grueso**: cada pieza se marca con su tipo de canto y se cobra con el precio que corresponde. Los cuatro precios (delgado y grueso, uniforme y con vetas) se cambian en **Mis precios**.
+- **Tapacanto delgado y grueso**: en cada lado largo y corto de la pieza eliges sin canto, 1 o 2 delgados, 1 o 2 gruesos, o 1 grueso + 1 delgado, y cada metro se cobra con su precio. Los cuatro precios (delgado y grueso, uniforme y con vetas) se cambian en **Mis precios**.
 
 - **Plantillas**: en "Nueva", abre "Plantilla", escribe ancho, alto y fondo, y se arman las piezas, bisagras y jaladores. Es un punto de partida: revisa y ajusta. No incluye fondo de hardboard ni cajones.
 - **Propuesta para el cliente**: botón "Propuesta para el cliente" en la cotización (o "Propuesta" en la lista). Muestra logo, datos del taller, lo que incluye, precio, adelanto y condiciones, sin costos internos. Con **Compartir PDF** se envía el archivo (con el logo del taller) por WhatsApp desde el celular; **Descargar PDF** lo guarda, e **Imprimir** abre la ventana de impresión. Los datos del taller se llenan en **Mis precios**, sección "Datos del taller".
