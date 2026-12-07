@@ -174,7 +174,7 @@
           '<div class="s">' + esc(q.client || 'Sin cliente') + ' · ' + f + '</div></div>' +
           '<div class="tot">' + money(q.total) + '</div>' +
           '<div class="acts"><button type="button" data-open="' + q.id + '">Abrir</button>' +
-          '<button type="button" data-prop="' + q.id + '">Propuesta</button>' +
+          '<button type="button" data-prop="' + q.id + '">Propuesta</button><button type="button" data-corte="' + q.id + '">Corte</button>' +
           '<button type="button" data-dup="' + q.id + '">Duplicar</button>' +
           '<button type="button" data-del="' + q.id + '">Borrar</button></div></div>';
       }).join('');
@@ -186,6 +186,7 @@
       if (!b) return;
       if (b.dataset.open) return go('nueva/' + b.dataset.open);
       if (b.dataset.prop) return go('propuesta/' + b.dataset.prop);
+      if (b.dataset.corte) return go('corte/' + b.dataset.corte);
       if (b.dataset.dup) {
         var orig = S.quotes.filter(function (q) { return q.id === b.dataset.dup; })[0];
         if (!orig) return;
@@ -283,7 +284,7 @@
         '<label class="check"><input type="checkbox" id="rotar"' + (q.data.rotar ? ' checked' : '') + '> Permitir girar piezas de color uniforme</label>' +
         '<label class="check"><input type="checkbox" id="igv"' + (q.data.igv ? ' checked' : '') + '> Incluir IGV (18%)</label></div>' +
         '<div class="actions"><button type="button" class="primary" id="guardar"' + (puedeGuardar ? '' : ' disabled') + '>' + (q.id ? 'Guardar cambios' : 'Guardar cotización') + '</button>' +
-        '<button type="button" id="copiar">Copiar para WhatsApp</button><button type="button" id="prop">Propuesta para el cliente</button></div>' +
+        '<button type="button" id="copiar">Copiar para WhatsApp</button><button type="button" id="prop">Propuesta para el cliente</button><button type="button" id="corte">Hoja de corte</button></div>' +
         (puedeGuardar ? '' : '<p class="note">Tu prueba terminó: activa tu cuenta para guardar.</p>') +
         '<div class="msg" id="msg" aria-live="polite"></div><textarea id="fb" rows="7" hidden style="width:100%;margin-top:8px"></textarea>' +
         '</section></aside></div>';
@@ -422,6 +423,7 @@
         setMsg(msg, 'Listo. Revisa y ajusta las medidas si hace falta.', 'ok');
       });
       $('#prop').addEventListener('click', function () { go('propuesta'); });
+      $('#corte').addEventListener('click', function () { go('corte'); });
       root.addEventListener('click', function (e) {
         if (e.target.id !== 'precios-hoy' || !q.data.snap) return;
         delete q.data.snap; pintarPiezas(); recalc();
@@ -652,6 +654,7 @@
     if (r.name === 'cuenta') return vistaCuenta();
     if (r.name === 'probadores') return window.Extras.vistaProbadores();
     if (r.name === 'propuesta') return window.Extras.vistaPropuesta(r.id);
+    if (r.name === 'corte') return window.Extras.vistaCorte(r.id);
     if (r.name !== 'cotizaciones') return go('cotizaciones');
     return vistaLista();
   }

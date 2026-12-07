@@ -199,3 +199,17 @@ canvas.pr-prev{width:auto}
 .pr-herr{margin-top:10px;display:grid;gap:4px}
 .pr-herr input[type=range]{width:100%}
 #pr-cv{touch-action:none;cursor:crosshair}
+
+/* hoja de corte */
+.corte .corte-sec { margin-top: 18px; break-inside: avoid-page; }
+.corte-tabla { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.corte .tbl { overflow-x: auto; }
+.corte-tabla th, .corte-tabla td { border: 1px solid #c9d2cd; padding: 5px 6px; text-align: left; white-space: nowrap; }
+.corte-tabla td:nth-child(2) { white-space: normal; }
+.corte-tabla th { background: #eef3f0; font-weight: 600; }
+.corte-tabla td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.planchas { display: grid; gap: 12px; margin-top: 10px; }
+.plancha { margin: 0; break-inside: avoid; }
+.plancha figcaption { font-size: 12px; margin-bottom: 4px; color: #44524c; }
+.plancha-svg { width: 100%; height: auto; display: block; font-family: inherit; fill: #1b2420; }
+@media print { .corte .corte-sec { break-inside: auto; } .plancha { break-inside: avoid; } }

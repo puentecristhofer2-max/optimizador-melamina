@@ -138,6 +138,93 @@
     }
   }
 
+  // ============ Hoja de corte para el taller ============
+  function textoCantos(d, g) {
+    d = Calc.num(d); g = Calc.num(g);
+    var t = [];
+    if (g) t.push(g + (g === 1 ? ' grueso' : ' gruesos'));
+    if (d) t.push(d + (d === 1 ? ' delgado' : ' delgados'));
+    return t.length ? t.join(' + ') : '—';
+  }
+  function dibujoPlancha(pl, PL, PW) {
+    var cuerpo = pl.items.map(function (it) {
+      var ancho = it.a / PL, txt = '';
+      var fs = Math.max(PL / 70, Math.min(it.b / 4, PL / 38));
+      if (ancho > 0.09 && it.b > PW * 0.06) {
+        txt = '<text x="' + (it.x + it.a / 2) + '" y="' + (it.y + it.b / 2 - fs * 0.15) + '" text-anchor="middle" font-size="' + fs.toFixed(0) + '" font-weight="600">' + escHtml(it.n) + '</text>' +
+          '<text x="' + (it.x + it.a / 2) + '" y="' + (it.y + it.b / 2 + fs * 1.05) + '" text-anchor="middle" font-size="' + (fs * 0.85).toFixed(0) + '">' + Math.round(it.rot ? it.b : it.a) + ' × ' + Math.round(it.rot ? it.a : it.b) + (it.rot ? ' ↻' : '') + '</text>';
+      } else if (ancho > 0.03) {
+        txt = '<text x="' + (it.x + it.a / 2) + '" y="' + (it.y + it.b / 2 + fs * 0.35) + '" text-anchor="middle" font-size="' + (fs * 0.9).toFixed(0) + '">' + escHtml(String(it.n).slice(0, 3)) + '</text>';
+      }
+      return '<rect x="' + it.x + '" y="' + it.y + '" width="' + it.a + '" height="' + it.b + '" fill="#e7efe9" stroke="#1b2420" stroke-width="' + (PL / 600).toFixed(1) + '"/>' + txt;
+    }).join('');
+    return '<svg class="plancha-svg" viewBox="0 0 ' + PL + ' ' + PW + '" role="img" aria-label="Plancha de ' + PL + ' por ' + PW + ' milímetros">' +
+      '<rect x="0" y="0" width="' + PL + '" height="' + PW + '" fill="#fff" stroke="#1b2420" stroke-width="' + (PL / 300).toFixed(1) + '"/>' + cuerpo + '</svg>';
+  }
+  function escHtml(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+  function vistaCorte(id) {
+    var a = App(), esc = a.esc;
+    function pintar(q) {
+      var set = a.S.set, c = a.ctx(q.data), r = Calc.calcular(q.data, c.P, c.Sx);
+      var PL = r.plancha.l, PW = r.plancha.w, hw = Object.assign({}, Calc.DEFAULT_HW, q.data.hw || {}), n = Calc.num;
+      var fechaTxt = new Date(q.fecha || Date.now()).toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' });
+      var cab = '<div class="h-cab">' + (set.logo ? '<img class="h-logo" src="' + esc(set.logo) + '" alt="Logo">' : '') +
+        '<div><div class="h-taller">' + esc(set.taller_nombre || '') + '</div>' + (set.taller_tel ? '<div class="h-sub">Tel. / WhatsApp: ' + esc(set.taller_tel) + '</div>' : '') + '</div></div>';
+      var totalPiezas = 0;
+      var secciones = r.cortes.map(function (m) {
+        var filas = m.piezas.map(function (p, i) {
+          var cant = Math.floor(n(p.q)); totalPiezas += cant;
+          return '<tr><td>' + (i + 1) + '</td><td>' + esc(p.n || 'Pieza') + '</td><td class="num">' + cant + '</td><td class="num">' + n(p.l) + '</td><td class="num">' + n(p.w) + '</td>' +
+            '<td>' + esc(textoCantos(p.cl, p.clg)) + '</td><td>' + esc(textoCantos(p.ca, p.cag)) + '</td></tr>';
+        }).join('');
+        var dib = m.planchas.map(function (pl, i) {
+          return '<figure class="plancha"><figcaption>Plancha ' + (i + 1) + ' de ' + m.planchas.length + ' · aprovechada ' + Math.min(100, pl.areaM2 / (PL * PW / 1e6) * 100).toFixed(0) + '%</figcaption>' + dibujoPlancha(pl, PL, PW) + '</figure>';
+        }).join('');
+        return '<section class="corte-sec"><h2 class="h-sec">' + esc(m.n) + (m.veta ? ' · no girar las piezas (veta)' : '') + '</h2>' +
+          '<p class="h-nota" style="margin:0 0 6px">' + m.planchas.length + (m.planchas.length === 1 ? ' plancha' : ' planchas') + ' de ' + PL + ' × ' + PW + ' mm · tapacanto: ' + m.canto.toFixed(1) + ' m delgado, ' + m.cantoG.toFixed(1) + ' m grueso</p>' +
+          '<div class="tbl"><table class="corte-tabla"><thead><tr><th>N°</th><th>Pieza</th><th>Cant.</th><th>Largo (mm)</th><th>Ancho (mm)</th><th>Cantos largos</th><th>Cantos cortos</th></tr></thead><tbody>' + filas + '</tbody></table></div>' +
+          (m.noCabe ? '<div class="warnbox">' + m.noCabe + ' pieza(s) no caben en la plancha: revisa las medidas.</div>' : '') +
+          '<div class="planchas">' + dib + '</div></section>';
+      }).join('');
+      var her = [];
+      if (n(hw.bisagra) > 0) her.push(n(hw.bisagra) + ' bisagras');
+      if (n(hw.corredera) > 0) her.push(n(hw.corredera) + ' pares de correderas');
+      if (n(hw.jalador) > 0) her.push(n(hw.jalador) + ' jaladores');
+      if (n(hw.led) > 0) her.push(n(hw.led) + ' m de tira LED');
+      if (n(hw.fuente) > 0) her.push(n(hw.fuente) + ' fuentes LED');
+      if (n(hw.acrilico) > 0) her.push(n(hw.acrilico) + ' m² de acrílico');
+      a.root.innerHTML =
+        '<div class="noprint prop-barra"><button type="button" class="primary" id="imprimir">Imprimir o guardar como PDF</button><button type="button" id="volver">Volver</button>' +
+        '<p class="note" style="margin:0;flex-basis:100%">En la ventana de impresión elige "Guardar como PDF" para enviarla por WhatsApp. No muestra precios.</p></div>' +
+        '<article class="hoja corte">' + cab + '<h1 class="h-titulo">Hoja de corte</h1>' +
+        '<div class="h-meta"><div><span>Cliente</span><strong>' + esc(q.client || 'Cliente') + '</strong></div>' +
+        '<div><span>Mueble</span><strong>' + esc(q.furniture || 'Mueble de melamina') + '</strong></div>' +
+        '<div><span>Fecha</span><strong>' + esc(fechaTxt) + '</strong></div></div>' +
+        (r.cortes.length ? secciones : '<p class="h-nota">Agrega piezas con medidas para ver la hoja de corte.</p>') +
+        '<section class="corte-sec"><h2 class="h-sec">Resumen</h2><ul class="h-lista"><li>Total de piezas: ' + totalPiezas + '</li><li>Planchas: ' + r.planchas + '</li><li>Tapacanto: ' + r.cantoM.toFixed(1) + ' m</li>' +
+        (her.length ? '<li>Herrajes y extras: ' + esc(her.join(', ')) + '</li>' : '') + '</ul>' +
+        '<p class="h-nota">Medidas en milímetros. El acomodo en la plancha es una guía: el operario puede ajustarlo. ↻ = pieza girada.</p></section></article>';
+      document.title = 'Hoja de corte ' + (q.client || '');
+      a.$('#imprimir').addEventListener('click', function () { window.print(); });
+      a.$('#volver').addEventListener('click', function () {
+        document.title = 'Cotizador de muebles';
+        if (id) return a.go('cotizaciones');
+        a.S.keep = true; a.go('nueva' + (a.S.q && a.S.q.id ? '/' + a.S.q.id : ''));
+      });
+    }
+    if (id) {
+      a.root.innerHTML = '<p class="loading">Cargando…</p>';
+      a.sb.from('quotes').select('*').eq('id', id).maybeSingle().then(function (r) {
+        if (!r.data) return a.go('cotizaciones');
+        pintar({ client: r.data.client, furniture: r.data.furniture, data: r.data.data || {}, fecha: r.data.created_at });
+      });
+    } else {
+      if (!a.S.q) return a.go('nueva');
+      pintar({ client: a.S.q.client, furniture: a.S.q.furniture, data: a.S.q.data, fecha: new Date().toISOString() });
+    }
+  }
+
   // ============ Probador de colores: pantalla del taller ============
   var nuevo = null;
   function reiniciarNuevo() {
@@ -465,6 +552,6 @@
   }
 
   window.Extras = {
-    procesarImagen: imagenLiviana, vistaPropuesta: vistaPropuesta, vistaProbadores: vistaProbadores, vistaVer: vistaVer
+    procesarImagen: imagenLiviana, vistaPropuesta: vistaPropuesta, vistaCorte: vistaCorte, vistaProbadores: vistaProbadores, vistaVer: vistaVer
   };
 })();

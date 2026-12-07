@@ -72,7 +72,7 @@
       var ok = opts.filter(function (o) { return o[0] <= PL && o[1] <= PW; });
       if (!ok.length) { unfit += q; return; }
       ok.sort(function (x, y) { return x[1] - y[1]; });
-      for (var k = 0; k < q; k++) list.push({ a: ok[0][0], b: ok[0][1], area: l * w });
+      for (var k = 0; k < q; k++) list.push({ a: ok[0][0], b: ok[0][1], area: l * w, n: p.n || 'Pieza', rot: ok[0][0] !== l });
     });
     list.sort(function (x, y) { return y.b - x.b || y.a - x.a; });
     list.forEach(function (it) {
@@ -81,14 +81,15 @@
         var pl = plates[i];
         for (var j = 0; j < pl.shelves.length && !placed; j++) {
           var sh = pl.shelves[j];
-          if (it.b <= sh.h && sh.x + it.a <= PL) { sh.x += it.a + KERF; pl.area += it.area; placed = true; }
+          if (it.b <= sh.h && sh.x + it.a <= PL) { pl.items.push({ n: it.n, x: sh.x, y: sh.y, a: it.a, b: it.b, rot: it.rot }); sh.x += it.a + KERF; pl.area += it.area; placed = true; }
         }
         if (!placed && pl.y + it.b <= PW) {
-          pl.shelves.push({ h: it.b, x: it.a + KERF });
+          pl.shelves.push({ h: it.b, x: it.a + KERF, y: pl.y });
+          pl.items.push({ n: it.n, x: 0, y: pl.y, a: it.a, b: it.b, rot: it.rot });
           pl.y += it.b + KERF; pl.area += it.area; placed = true;
         }
       }
-      if (!placed) plates.push({ shelves: [{ h: it.b, x: it.a + KERF }], y: it.b + KERF, area: it.area });
+      if (!placed) plates.push({ shelves: [{ h: it.b, x: it.a + KERF, y: 0 }], items: [{ n: it.n, x: 0, y: 0, a: it.a, b: it.b, rot: it.rot }], y: it.b + KERF, area: it.area });
     });
     return { plates: plates, unfit: unfit };
   }
@@ -124,7 +125,7 @@
       }
     });
 
-    var items = [], plates = [], planchas = 0, areaM2 = 0, sobranteM2 = 0, usadas = [];
+    var items = [], plates = [], planchas = 0, areaM2 = 0, sobranteM2 = 0, usadas = [], cortes = [];
     var delM = 0, graM = 0, delCosto = 0, graCosto = 0;
     mels.forEach(function (mel) {
       var g = grupos[mel.id];
@@ -135,6 +136,7 @@
       var areaG = g.area / 1e6;
       var pk = pack(g.pieces, PL, PW, q.rotar && !mel.veta);
       var nPl = pk.plates.length;
+      cortes.push({ id: mel.id, n: mel.n, veta: mel.veta, piezas: g.pieces.map(normPieza), planchas: pk.plates.map(function (pl) { return { items: pl.items, areaM2: pl.area / 1e6 }; }), canto: g.canto / 1000, cantoG: g.cantoG / 1000, noCabe: pk.unfit });
       var fraccion = plateM2 > 0 ? areaG * (1 + num(S.desp) / 100) / plateM2 : 0;
       var precio = mel.plancha;
       if (q.completas) items.push(['Melamina ' + mel.n + ' · ' + nPl + (nPl === 1 ? ' plancha completa' : ' planchas completas'), nPl * precio]);
@@ -190,7 +192,7 @@
       items: items, material: material, mano: mano, manoLabel: manoLabel, modo: modo,
       ganancia: ganancia, igv: igv, total: total,
       planchas: planchas, areaM2: areaM2, plateM2: plateM2, plates: plates,
-      sobranteM2: sobranteM2, cantoM: cantoM, avisos: avisos, usadas: usadas
+      sobranteM2: sobranteM2, cantoM: cantoM, avisos: avisos, usadas: usadas, cortes: cortes, plancha: { l: PL, w: PW }
     };
   }
 
