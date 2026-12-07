@@ -71,9 +71,11 @@
         '<div><div class="h-taller">' + esc(nombre) + '</div>' + (set.taller_tel ? '<div class="h-sub">Tel. / WhatsApp: ' + esc(set.taller_tel) + '</div>' : '') + '</div></div>';
       var inc = lista(q, r).map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('');
       var html =
-        '<div class="noprint prop-barra"><button type="button" class="primary" id="imprimir">Imprimir o guardar como PDF</button>' +
+        '<div class="noprint prop-barra"><button type="button" class="primary" id="compartir">Compartir PDF</button>' +
+        '<button type="button" id="descargar">Descargar PDF</button>' +
+        '<button type="button" id="imprimir">Imprimir</button>' +
         '<button type="button" id="volver">Volver</button>' +
-        '<p class="note" style="margin:0;flex-basis:100%">En la ventana de impresión elige "Guardar como PDF". Para agregar tu logo y condiciones, ve a Mis precios, sección Datos del taller.</p></div>' +
+        '<p class="note" style="margin:0;flex-basis:100%" id="pdf-msg" aria-live="polite">Para agregar tu logo y condiciones, ve a Mis precios, sección Datos del taller.</p></div>' +
         '<article class="hoja">' + cab +
         '<h1 class="h-titulo">Propuesta de trabajo</h1>' +
         '<div class="h-meta"><div><span>Cliente</span><strong>' + esc(q.client || 'Cliente') + '</strong></div>' +
@@ -88,6 +90,40 @@
       a.root.innerHTML = html;
       document.title = 'Propuesta ' + (q.client || '') ;
       a.$('#imprimir').addEventListener('click', function () { window.print(); });
+      var modelo = {
+        taller: nombre, tel: set.taller_tel || '', cliente: q.client || 'Cliente', mueble: q.furniture || 'Mueble de melamina',
+        fecha: fechaTxt, incluye: lista(q, r), totalTxt: money(r.total), igv: !!q.data.igv,
+        adelanto: adelanto, adelantoTxt: money(r.total * adelanto / 100), validez: validez, condiciones: set.condiciones || ''
+      };
+      var nombreArchivo = ('Propuesta - ' + modelo.cliente + ' - ' + modelo.mueble).replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 90) + '.pdf';
+      function hacerPdf() {
+        var pdfMsg = a.$('#pdf-msg');
+        var conLogo = set.logo ? window.Pdf.logoJpeg(set.logo).catch(function () { return null; }) : Promise.resolve(null);
+        return conLogo.then(function (logo) {
+          return new Blob([window.Pdf.propuesta(modelo, logo, window.Pdf.medidorCanvas())], { type: 'application/pdf' });
+        }).catch(function () { pdfMsg.textContent = 'No se pudo armar el PDF. Usa el botón Imprimir.'; return null; });
+      }
+      function bajar(blob) {
+        var u = URL.createObjectURL(blob), l = document.createElement('a');
+        l.href = u; l.download = nombreArchivo; document.body.appendChild(l); l.click(); l.remove();
+        setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+      }
+      a.$('#descargar').addEventListener('click', function () {
+        hacerPdf().then(function (b) { if (b) { bajar(b); a.$('#pdf-msg').textContent = 'PDF descargado. Búscalo en tus descargas y envíalo por WhatsApp.'; } });
+      });
+      a.$('#compartir').addEventListener('click', function () {
+        hacerPdf().then(function (b) {
+          if (!b) return;
+          var f = new File([b], nombreArchivo, { type: 'application/pdf' });
+          if (navigator.canShare && navigator.canShare({ files: [f] })) {
+            navigator.share({ files: [f], title: nombreArchivo }).catch(function (e) {
+              if (e && e.name !== 'AbortError') { bajar(b); a.$('#pdf-msg').textContent = 'No se pudo abrir el menú de compartir. Se descargó el PDF.'; }
+            });
+          } else {
+            bajar(b); a.$('#pdf-msg').textContent = 'Tu navegador no comparte archivos. Se descargó el PDF: envíalo por WhatsApp desde tus descargas.';
+          }
+        });
+      });
       a.$('#volver').addEventListener('click', function () {
         document.title = 'Cotizador de muebles';
         if (id) return a.go('cotizaciones');
