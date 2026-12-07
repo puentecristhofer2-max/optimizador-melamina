@@ -21,14 +21,14 @@
   }
 
   // tipo: 'closet' | 'bajo' | 'escritorio'
-  // d: { a, h, f, p, r, melamina }   melamina: 'u' (todo uniforme) | 'pv' (puertas con vetas) | 'v' (todo con vetas)
+  // d: { a, h, f, p, r, cuerpo, puerta }
   function generar(tipo, d) {
     var def = PLANTILLAS[tipo];
     if (!def) return null;
     var A = n(d.a), H = n(d.h), F = n(d.f), P = n(d.p), R = n(d.r);
-    var mel = d.melamina || 'u';
-    var base = mel === 'v' ? 'v' : 'u';
-    var puerta = (mel === 'v' || mel === 'pv') ? 'v' : 'u';
+    // d.cuerpo y d.puerta: id de la melamina de cada parte (puerta vacía = igual que el cuerpo)
+    var base = d.cuerpo || 'u';
+    var puerta = d.puerta || base;
     var pieces = [], hw = { bisagra: 0, jalador: 0 };
 
     if (def.puertas) {

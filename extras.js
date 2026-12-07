@@ -42,12 +42,8 @@
   // ============ Propuesta para el cliente ============
   function lista(q, r) {
     var d = q.data || {}, hw = d.hw || {}, n = Calc.num, out = [];
-    var tipos = { u: false, v: false };
-    (d.pieces || []).forEach(function (p) { tipos[p.m === 'v' ? 'v' : 'u'] = true; });
-    var mel = 'Fabricación en melamina de 18 mm';
-    if (tipos.u && tipos.v) mel += ' (color uniforme y con vetas)';
-    else if (tipos.v) mel += ' con vetas';
-    else mel += ' de color uniforme';
+    var nom = (r && r.usadas && r.usadas.length) ? r.usadas : [];
+    var mel = 'Fabricación en melamina de 18 mm' + (nom.length ? ' (' + nom.join(', ') + ')' : '');
     out.push(mel + ', con tapacanto');
     var her = [];
     if (n(hw.bisagra) > 0) her.push(n(hw.bisagra) + ' bisagras');
@@ -62,7 +58,7 @@
   function vistaPropuesta(id) {
     var a = App(), esc = a.esc, money = a.money;
     function pintar(q) {
-      var set = a.S.set, r = Calc.calcular(q.data, a.S.prices, a.S.set);
+      var set = a.S.set, c = a.ctx(q.data), r = Calc.calcular(q.data, c.P, c.Sx);
       var fecha = new Date(q.fecha || Date.now());
       var fechaTxt = fecha.toLocaleDateString('es-PE', { day: 'numeric', month: 'long', year: 'numeric' });
       var validez = Calc.num(set.validez), adelanto = Calc.num(set.adelanto);
