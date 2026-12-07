@@ -573,6 +573,50 @@
   }
 
   // ---------- pantalla: mi cuenta ----------
+  // ---------- instalar como app ----------
+  var promptInstalar = null;
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); promptInstalar = e;
+    var b = document.getElementById('instalar'); if (b) b.hidden = false;
+  });
+  window.addEventListener('appinstalled', function () { promptInstalar = null; var b = document.getElementById('instalar'); if (b) b.hidden = true; });
+  function bloqueInstalar() {
+    var ya = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone;
+    if (ya) return '<p class="hint" style="margin:0">Ya estás usando la app instalada.</p>';
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    return '<h2 style="margin-top:8px">Instalar en tu celular</h2>' +
+      '<p class="hint" style="margin:0">' + (ios
+        ? 'En iPhone: toca el botón Compartir de Safari y elige "Agregar a pantalla de inicio".'
+        : 'Instálala para abrirla desde un ícono, como cualquier app. Si no ves el botón, abre el menú del navegador (los tres puntos) y elige "Instalar app" o "Agregar a pantalla de inicio".') + '</p>' +
+      '<div class="actions" style="margin:0"><button type="button" class="primary" id="instalar"' + (promptInstalar ? '' : ' hidden') + '>Instalar app</button></div>';
+  }
+  function enlazarInstalar() {
+    var b = document.getElementById('instalar'); if (!b) return;
+    b.addEventListener('click', function () {
+      if (!promptInstalar) return;
+      promptInstalar.prompt(); promptInstalar.userChoice.then(function () { promptInstalar = null; b.hidden = true; });
+    });
+  }
+
+  // Cuenta vencida: no se ve nada más que cómo pagar.
+  function vistaVencida() {
+    var wa = 'https://wa.me/' + encodeURIComponent(C.WHATSAPP_SOPORTE) + '?text=' + encodeURIComponent('Hola, ya pagué mi suscripción del ' + C.NOMBRE_APP + '. Mi correo es ' + S.session.user.email);
+    root.innerHTML = '<div class="card narrow stack"><h1>' + esc(C.NOMBRE_APP) + '</h1>' +
+      '<p style="margin:0"><strong>Tu cuenta está vencida.</strong> Para seguir cotizando, renueva tu suscripción mensual de <strong>' + esc(C.PRECIO_MENSUAL) + '</strong>.</p>' +
+      '<p class="hint" style="margin:0">' + esc(C.INSTRUCCIONES_PAGO) + '</p>' +
+      '<p class="hint" style="margin:0">Tus cotizaciones y precios siguen guardados. Se activan de nuevo apenas confirmemos tu pago.</p>' +
+      '<div class="actions" style="margin:0"><a class="btn primary" href="' + wa + '" target="_blank" rel="noopener">Avisar mi pago por WhatsApp</a>' +
+      '<button type="button" id="revisar">Ya me activaron: revisar</button><button type="button" id="salir">Cerrar sesión</button></div>' +
+      '<div class="msg" id="v-msg" aria-live="polite"></div></div>';
+    $('#salir').addEventListener('click', function () { sb.auth.signOut(); });
+    $('#revisar').addEventListener('click', function () {
+      setMsg($('#v-msg'), 'Revisando…');
+      cargarPerfilYAjustes().then(function () {
+        if (cuentaActiva()) { go('cotizaciones'); pintar(); } else setMsg($('#v-msg'), 'Todavía no está activa. Si ya pagaste, avísanos por WhatsApp.', 'err');
+      }, function () { setMsg($('#v-msg'), 'No se pudo revisar. Intenta de nuevo.', 'err'); });
+    });
+  }
+
   function vistaCuenta() {
     var p = S.profile || {};
     var estado;
@@ -588,8 +632,9 @@
       '<p style="margin:0">Suscripción mensual: <strong>' + esc(C.PRECIO_MENSUAL) + '</strong></p>' +
       '<p class="hint" style="margin:0">' + esc(C.INSTRUCCIONES_PAGO) + '</p>' +
       '<div class="actions" style="margin:0"><a class="btn primary" href="' + wa + '" target="_blank" rel="noopener">Avisar mi pago por WhatsApp</a>' +
-      '<button type="button" id="salir">Cerrar sesión</button></div></section>';
+      '<button type="button" id="salir">Cerrar sesión</button></div>' + bloqueInstalar() + '</section>';
     shell('cuenta', inner);
+    enlazarInstalar();
     $('#salir').addEventListener('click', function () { sb.auth.signOut(); });
   }
 
@@ -599,6 +644,7 @@
     var r0 = ruta();
     if (r0.name === 'ver') return window.Extras.vistaVer(r0.id);
     if (!S.session) return vistaEntrar();
+    if (S.profile && !cuentaActiva()) return vistaVencida();
     var r = ruta();
     if (r.name === 'nueva') return vistaEditor(r.id);
     if (r.name === 'precios') return vistaPrecios();

@@ -16,6 +16,7 @@ Archivos de esta carpeta:
 | `plantillas.js` | Plantillas de muebles: closet, mueble bajo y escritorio |
 | `tinte.js` | Cambio de color de la imagen del probador |
 | `pdf.js` | Arma el PDF de la propuesta (con logo) para enviarlo al cliente |
+| `manifest.webmanifest`, `sw.js`, `icono-*.png` | Permiten instalar la página como app en el celular |
 | `extras.js` | Pantallas de la propuesta para el cliente y del probador de colores |
 
 ## Paso 1. Crea las cuentas (gratis)
@@ -82,7 +83,15 @@ set paid_until = greatest(coalesce(paid_until, now()), now()) + interval '30 day
 where email = 'cliente@correo.com';
 ```
 
-Su cuenta queda activa 30 días más. Para ver quién está en prueba o vencido:
+Su cuenta queda activa 30 días más. Cuando una cuenta vence, el cliente solo ve la pantalla "Tu cuenta está vencida" con cómo pagar; sus cotizaciones y precios quedan guardados. Para cortar a alguien de inmediato, pon sus dos fechas en el pasado:
+
+```sql
+update public.profiles
+set trial_ends_at = now() - interval '1 day', paid_until = now() - interval '1 day'
+where email = 'cliente@correo.com';
+```
+
+También puedes usar **Authentication**, **Users**, **Ban user** en Supabase. Para ver quién está en prueba o vencido:
 
 ```sql
 select email, trial_ends_at, paid_until from public.profiles order by created_at desc;
@@ -93,6 +102,10 @@ Cuando tengas unos 10 o 15 clientes de pago, conviene automatizar el cobro con C
 ## Paso 8. Inicio de sesión con Google (opcional, no incluido por ahora)
 
 La app entra con correo y contraseña. Si más adelante quieres agregar Google, primero hay que activarlo en Supabase (**Authentication**, **Sign In / Providers**, **Google**) y luego agregar el botón a la pantalla. Pídelo cuando lo necesites.
+
+## Instalarla como app
+
+La página se puede instalar en el celular: en Android, **Mi cuenta**, botón **Instalar app** (o menú del navegador, **Instalar app**); en iPhone, botón Compartir de Safari, **Agregar a pantalla de inicio**. Queda con ícono y abre a pantalla completa. Para subirla a Google Play más adelante se empaqueta esta misma página con PWABuilder (Google cobra una cuota única de cuenta de desarrollador).
 
 ## Antes de abrirla al público
 
