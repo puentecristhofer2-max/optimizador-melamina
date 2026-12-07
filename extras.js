@@ -168,11 +168,39 @@
       '<div class="msg" id="pr-msg" aria-live="polite"></div></div></section>';
     a.shell('probadores', inner);
 
+    // Vista previa: el taller prueba cada color sobre su imagen antes de guardar.
+    var cache = null;
+    function dibujarPrev() {
+      var cv = document.getElementById('pr-cv'); if (!cv || !cache || cache.src !== nuevo.imagen) return;
+      var i = nuevo.prev, col = nuevo.colores[i];
+      var cx = cv.getContext('2d');
+      cv.width = cache.w; cv.height = cache.h;
+      if (!col || i < 0) { cx.putImageData(cache.base, 0, 0); return; }
+      var out = cx.createImageData(cache.w, cache.h);
+      Tinte.aplicarTinte(cache.base.data, out.data, col.h, cache.lm);
+      cx.putImageData(out, 0, 0);
+    }
     function pintarPrev() {
       var p = $('#pr-prev');
       if (!nuevo.imagen) { p.innerHTML = ''; return; }
-      p.innerHTML = '<img class="pr-prev" src="' + esc(nuevo.imagen) + '" alt="Vista previa">' +
+      if (nuevo.prev == null || nuevo.prev >= nuevo.colores.length) nuevo.prev = -1;
+      var sw = '<button type="button" class="sw sw-orig' + (nuevo.prev === -1 ? ' sel' : '') + '" data-pv="-1" title="Original" aria-label="Original"></button>' +
+        nuevo.colores.map(function (c, i) {
+          return '<button type="button" class="sw' + (nuevo.prev === i ? ' sel' : '') + '" data-pv="' + i + '" title="' + esc(c.n) + '" aria-label="' + esc(c.n) + '" style="background:' + esc(c.h) + '"></button>';
+        }).join('');
+      p.innerHTML = '<canvas id="pr-cv" class="pr-prev" aria-label="Vista previa del mueble"></canvas>' +
+        '<div class="pr-sw" id="pr-sw">' + sw + '</div><p class="note" style="margin:6px 0 0">Toca un color para probarlo sobre tu imagen.</p>' +
         (nuevo.transp < 5 ? '<div class="warnbox">Esta imagen no tiene fondo transparente: el color también cambiará el fondo. Usa un PNG con el mueble recortado (puedes quitar el fondo con herramientas gratuitas en internet).</div>' : '');
+      if (cache && cache.src === nuevo.imagen) return dibujarPrev();
+      var img = new Image(), src = nuevo.imagen;
+      img.onload = function () {
+        var c2 = document.createElement('canvas'); c2.width = img.naturalWidth; c2.height = img.naturalHeight;
+        var x2 = c2.getContext('2d'); x2.drawImage(img, 0, 0);
+        var base = x2.getImageData(0, 0, c2.width, c2.height);
+        cache = { src: src, w: c2.width, h: c2.height, base: base, lm: Tinte.luminanciaMedia(base.data) };
+        dibujarPrev();
+      };
+      img.src = src;
     }
     function pintarColores() {
       $('#pr-colores').innerHTML = nuevo.colores.map(function (c, i) {
@@ -180,6 +208,7 @@
           '<input type="text" data-k="n" value="' + esc(c.n) + '" aria-label="Nombre del color">' +
           '<button type="button" class="del" data-del="' + i + '" aria-label="Quitar color">✕</button></div>';
       }).join('');
+      if ($('#pr-prev')) pintarPrev();
     }
     function cargarLista() {
       a.sb.from('probadores').select('id, nombre, imagen, colores, created_at').order('created_at', { ascending: false }).then(function (r) {
@@ -215,7 +244,18 @@
     });
     $('#pr-colores').addEventListener('input', function (e) {
       var row = e.target.closest('.pr-color'); if (!row || !e.target.dataset.k) return;
-      nuevo.colores[parseInt(row.dataset.i, 10)][e.target.dataset.k] = e.target.value;
+      var idx = parseInt(row.dataset.i, 10);
+      nuevo.colores[idx][e.target.dataset.k] = e.target.value;
+      if (e.target.dataset.k === 'h' && nuevo.imagen) {
+        nuevo.prev = idx; dibujarPrev();
+        var sws = document.querySelectorAll('#pr-sw .sw');
+        sws.forEach(function (b) { b.classList.toggle('sel', parseInt(b.dataset.pv, 10) === idx); if (parseInt(b.dataset.pv, 10) === idx) b.style.background = e.target.value; });
+      }
+    });
+    $('#pr-prev').addEventListener('click', function (e) {
+      var b = e.target.closest('.sw'); if (!b) return;
+      nuevo.prev = parseInt(b.dataset.pv, 10); dibujarPrev();
+      document.querySelectorAll('#pr-sw .sw').forEach(function (x) { x.classList.toggle('sel', x === b); });
     });
     $('#pr-colores').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b || b.dataset.del === undefined) return;
