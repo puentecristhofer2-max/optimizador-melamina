@@ -248,8 +248,8 @@
         '<div><label for="pl-r">Repisas</label><input type="number" inputmode="numeric" min="0" id="pl-r" value="3"></div></div></div>' +
         '<div class="actions" style="margin:0"><button type="button" class="primary" id="pl-armar">Armar piezas</button></div><div class="msg" id="pl-msg" aria-live="polite"></div></div></details>' +
         '<section class="card"><div class="card-head"><h2>Piezas</h2><button type="button" class="primary" id="add">+ Agregar pieza</button></div>' +
-        '<p class="hint">Medidas en milímetros. Material: color uniforme o con vetas (las piezas con vetas no se giran). En cantos, cuántos lados largos y cortos llevan tapacanto (0, 1 o 2).</p>' +
-        '<div class="tbl"><table><thead><tr><th>Pieza</th><th>Material</th><th>Largo (mm)</th><th>Ancho (mm)</th><th>Cant.</th><th>Cantos largos</th><th>Cantos cortos</th><th></th></tr></thead><tbody id="piezas"></tbody></table></div>' +
+        '<p class="hint">Medidas en milímetros. Material: color uniforme o con vetas (las piezas con vetas no se giran). En cantos, elige delgado o grueso y cuántos lados largos y cortos llevan tapacanto (0, 1 o 2).</p>' +
+        '<div class="tbl"><table><thead><tr><th>Pieza</th><th>Material</th><th>Largo (mm)</th><th>Ancho (mm)</th><th>Cant.</th><th>Tipo de canto</th><th>Cantos largos</th><th>Cantos cortos</th><th></th></tr></thead><tbody id="piezas"></tbody></table></div>' +
         '<div id="avisos"></div></section>' +
         '<section class="card"><h2>Herrajes y extras</h2><p class="hint">Cantidades para este trabajo.</p><div class="fields">' +
         HW.map(function (h) {
@@ -280,6 +280,7 @@
           '<td><input type="number" inputmode="decimal" min="0" step="any" data-f="l" value="' + esc(p.l) + '" aria-label="Largo en mm"></td>' +
           '<td><input type="number" inputmode="decimal" min="0" step="any" data-f="w" value="' + esc(p.w) + '" aria-label="Ancho en mm"></td>' +
           '<td><input type="number" inputmode="numeric" min="0" step="1" data-f="q" value="' + esc(p.q) + '" aria-label="Cantidad"></td>' +
+          '<td><select data-f="ct" aria-label="Tipo de tapacanto"><option value="d"' + (p.ct === 'g' ? '' : ' selected') + '>Delgado</option><option value="g"' + (p.ct === 'g' ? ' selected' : '') + '>Grueso</option></select></td>' +
           '<td><select data-f="cl" aria-label="Cantos en lados largos">' + selectLados(p.cl) + '</select></td>' +
           '<td><select data-f="ca" aria-label="Cantos en lados cortos">' + selectLados(p.ca) + '</select></td>' +
           '<td class="x"><button type="button" class="del" data-del="' + i + '" aria-label="Quitar pieza">✕</button></td></tr>';
@@ -330,7 +331,7 @@
         var t = e.target;
         if (ruta().name !== 'nueva') return;
         if (t.tagName === 'SELECT' && t.dataset.f && t.closest('#piezas')) {
-          q.data.pieces[parseInt(t.closest('tr').dataset.i, 10)][t.dataset.f] = t.dataset.f === 'm' ? t.value : num(t.value);
+          q.data.pieces[parseInt(t.closest('tr').dataset.i, 10)][t.dataset.f] = (t.dataset.f === 'm' || t.dataset.f === 'ct') ? t.value : num(t.value);
           recalc();
         } else if (t.id === 'mo-modo') {
           q.data.mo_modo = t.value;
@@ -361,7 +362,7 @@
       });
       $('#add').addEventListener('click', function () {
         var prev = q.data.pieces[q.data.pieces.length - 1];
-        q.data.pieces.push({ n: 'Pieza ' + (q.data.pieces.length + 1), m: prev && prev.m === 'v' ? 'v' : 'u', l: 0, w: 0, q: 1, cl: 0, ca: 0 });
+        q.data.pieces.push({ n: 'Pieza ' + (q.data.pieces.length + 1), m: prev && prev.m === 'v' ? 'v' : 'u', ct: prev && prev.ct === 'g' ? 'g' : 'd', l: 0, w: 0, q: 1, cl: 0, ca: 0 });
         pintarPiezas(); recalc();
         var f = $('#piezas').lastElementChild; if (f) f.querySelector('input').focus();
       });
@@ -446,7 +447,8 @@
   // ---------- pantalla: mis precios ----------
   var MELAMINA = [
     ['plancha_u', 'Plancha color uniforme 18 mm', 'S/ por plancha'], ['plancha_v', 'Plancha con vetas 18 mm', 'S/ por plancha'],
-    ['canto_u', 'Tapacanto color uniforme', 'S/ por metro'], ['canto_v', 'Tapacanto con vetas', 'S/ por metro']
+    ['canto_u', 'Tapacanto delgado, color uniforme', 'S/ por metro'], ['canto_v', 'Tapacanto delgado, con vetas', 'S/ por metro'],
+    ['canto_ug', 'Tapacanto grueso, color uniforme', 'S/ por metro'], ['canto_vg', 'Tapacanto grueso, con vetas', 'S/ por metro']
   ];
   var EXTRAS = [
     ['bisagra', 'Bisagra', 'S/ cada una'], ['corredera', 'Corredera', 'S/ por par'], ['jalador', 'Jalador', 'S/ cada uno'],

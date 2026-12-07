@@ -7,7 +7,7 @@
    'm2' (S/ por m² de piezas) o 'dia' (días de trabajo × tarifa diaria). */
 (function (root) {
   var DEFAULT_PRICES = {
-    plancha_u: 150, plancha_v: 170, canto_u: 1.2, canto_v: 1.5,
+    plancha_u: 150, plancha_v: 170, canto_u: 1.2, canto_v: 1.5, canto_ug: 2.2, canto_vg: 2.6,
     bisagra: 3.5, corredera: 28, jalador: 7, led: 15, fuente: 35, acrilico: 180
   };
   var DEFAULT_SET = {
@@ -76,7 +76,7 @@
     var maxSide = Math.max(PL, PW), minSide = Math.min(PL, PW);
     var plateM2 = PL * PW / 1e6;
 
-    var grupos = { u: { area: 0, canto: 0, pieces: [] }, v: { area: 0, canto: 0, pieces: [] } };
+    var grupos = { u: { area: 0, canto: 0, cantoG: 0, pieces: [] }, v: { area: 0, canto: 0, cantoG: 0, pieces: [] } };
     var avisos = [];
     (q.pieces || []).forEach(function (p) {
       var t = p.m === 'v' ? 'v' : 'u';
@@ -84,7 +84,8 @@
       var l = num(p.l), w = num(p.w), c = num(p.q);
       g.pieces.push(p);
       g.area += l * w * c;
-      g.canto += (num(p.cl) * l + num(p.ca) * w) * c;
+      var mm = (num(p.cl) * l + num(p.ca) * w) * c;
+      if (p.ct === 'g') g.cantoG += mm; else g.canto += mm;
       if (l > 0 && w > 0 && maxSide > 0) {
         var rot = q.rotar && t === 'u';
         var cabe = rot ? (Math.max(l, w) <= maxSide && Math.min(l, w) <= minSide) : (l <= PL && w <= PW);
@@ -112,9 +113,15 @@
     });
     if (!items.length) items.push(['Melamina · 0.00 planchas de material usado', 0]);
 
-    var cantoM = (grupos.u.canto + grupos.v.canto) / 1000;
-    var cantoCosto = grupos.u.canto / 1000 * num(P.canto_u) + grupos.v.canto / 1000 * num(P.canto_v);
-    items.push(['Tapacanto · ' + cantoM.toFixed(1) + ' m', cantoCosto]);
+    var delM = (grupos.u.canto + grupos.v.canto) / 1000, graM = (grupos.u.cantoG + grupos.v.cantoG) / 1000;
+    var cantoM = delM + graM;
+    var delCosto = grupos.u.canto / 1000 * num(P.canto_u) + grupos.v.canto / 1000 * num(P.canto_v);
+    var graCosto = grupos.u.cantoG / 1000 * num(P.canto_ug) + grupos.v.cantoG / 1000 * num(P.canto_vg);
+    if (graM > 0) {
+      items.push(['Tapacanto delgado · ' + delM.toFixed(1) + ' m', delCosto]);
+      items.push(['Tapacanto grueso · ' + graM.toFixed(1) + ' m', graCosto]);
+    } else items.push(['Tapacanto · ' + delM.toFixed(1) + ' m', delCosto]);
+    var cantoCosto = delCosto + graCosto;
     if (num(H.bisagra) > 0) items.push(['Bisagras · ' + H.bisagra, num(H.bisagra) * num(P.bisagra)]);
     if (num(H.corredera) > 0) items.push(['Correderas · ' + H.corredera + ' pares', num(H.corredera) * num(P.corredera)]);
     if (num(H.jalador) > 0) items.push(['Jaladores · ' + H.jalador, num(H.jalador) * num(P.jalador)]);
