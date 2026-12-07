@@ -141,7 +141,7 @@
   // ============ Probador de colores: pantalla del taller ============
   var nuevo = null;
   function reiniciarNuevo() {
-    nuevo = { nombre: '', imagen: '', transp: 100, colores: COLORES_BASE.map(function (c) { return { n: c.n, h: c.h }; }), whatsapp: '' };
+    nuevo = { nombre: '', imagen: '', transp: 100, mask: null, modo: 'probar', herr: 'varita', tol: 35, pin: 6, deshacer: [], prev: -1, colores: COLORES_BASE.map(function (c) { return { n: c.n, h: c.h }; }), whatsapp: '' };
   }
 
   function vistaProbadores() {
@@ -157,7 +157,7 @@
       '<section class="card" style="margin-top:16px"><h2>Nuevo probador</h2>' +
       '<div class="stack" style="margin-top:12px">' +
       '<div><label for="pr-nombre">Nombre del mueble</label><input type="text" id="pr-nombre" value="' + esc(nuevo.nombre) + '" placeholder="Ej: Closet moderno 2 puertas"></div>' +
-      '<div><label for="pr-img">Imagen del mueble (PNG con fondo transparente)</label><input type="file" id="pr-img" accept="image/png,image/jpeg,image/webp"></div>' +
+      '<div><label for="pr-img">Foto o imagen del mueble</label><input type="file" id="pr-img" accept="image/png,image/jpeg,image/webp"></div>' +
       '<div id="pr-prev"></div>' +
       '<div><label>Colores que podrá elegir el cliente</label><div id="pr-colores" class="pr-colores"></div>' +
       '<div class="actions" style="margin-top:8px"><button type="button" id="pr-addc">+ Agregar color</button></div></div>' +
@@ -168,39 +168,117 @@
       '<div class="msg" id="pr-msg" aria-live="polite"></div></div></section>';
     a.shell('probadores', inner);
 
-    // Vista previa: el taller prueba cada color sobre su imagen antes de guardar.
-    var cache = null;
-    function dibujarPrev() {
+    // Editor de la zona a pintar + prueba de colores sobre la imagen.
+    var cache = null, trazo = null;
+    function marcados() { var m = nuevo.mask; if (!m) return false; for (var i = 0; i < m.length; i++) if (m[i]) return true; return false; }
+    function guardarDeshacer() {
+      if (!nuevo.mask) return;
+      nuevo.deshacer.push(new Uint8Array(nuevo.mask)); if (nuevo.deshacer.length > 12) nuevo.deshacer.shift();
+    }
+    function render() {
       var cv = document.getElementById('pr-cv'); if (!cv || !cache || cache.src !== nuevo.imagen) return;
-      var i = nuevo.prev, col = nuevo.colores[i];
-      var cx = cv.getContext('2d');
-      cv.width = cache.w; cv.height = cache.h;
-      if (!col || i < 0) { cx.putImageData(cache.base, 0, 0); return; }
-      var out = cx.createImageData(cache.w, cache.h);
-      Tinte.aplicarTinte(cache.base.data, out.data, col.h, cache.lm);
+      var w = cache.w, h = cache.h, n = w * h, base = cache.base.data, m = nuevo.mask, hay = marcados();
+      if (cv.width !== w) { cv.width = w; cv.height = h; }
+      var cx = cv.getContext('2d'), out = cx.createImageData(w, h), d = out.data, i, k;
+      var col = nuevo.colores[nuevo.prev];
+      if (nuevo.modo === 'probar' && col && nuevo.prev >= 0) {
+        var lmSum = 0, lmPeso = 0;
+        for (i = 0, k = 0; i < n; i++, k += 4) {
+          var a = base[k + 3]; if (!a || (hay && !m[i])) continue;
+          lmSum += (0.2126 * base[k] + 0.7152 * base[k + 1] + 0.0722 * base[k + 2]) * a; lmPeso += a;
+        }
+        var lm = lmPeso ? lmSum / lmPeso : 128, c = Tinte.hexToRgb(col.h);
+        for (i = 0, k = 0; i < n; i++, k += 4) {
+          var al = base[k + 3];
+          if (!al || (hay && !m[i])) { d[k] = base[k]; d[k + 1] = base[k + 1]; d[k + 2] = base[k + 2]; d[k + 3] = al; continue; }
+          var sh = (0.2126 * base[k] + 0.7152 * base[k + 1] + 0.0722 * base[k + 2]) / (lm < 1 ? 1 : lm);
+          sh = sh < 0.3 ? 0.3 : (sh > 1.6 ? 1.6 : sh);
+          d[k] = Math.min(255, c[0] * sh); d[k + 1] = Math.min(255, c[1] * sh); d[k + 2] = Math.min(255, c[2] * sh); d[k + 3] = al;
+        }
+      } else {
+        var marcando = nuevo.modo === 'marcar';
+        for (i = 0, k = 0; i < n; i++, k += 4) {
+          if (marcando && m[i]) {
+            d[k] = base[k] * 0.45 + 11; d[k + 1] = base[k + 1] * 0.45 + 105; d[k + 2] = base[k + 2] * 0.45 + 66; d[k + 3] = 255;
+          } else { d[k] = base[k]; d[k + 1] = base[k + 1]; d[k + 2] = base[k + 2]; d[k + 3] = base[k + 3]; }
+        }
+      }
       cx.putImageData(out, 0, 0);
+    }
+    function varita(x, y) {
+      var w = cache.w, h = cache.h, base = cache.base.data, m = nuevo.mask;
+      x = Math.max(0, Math.min(w - 1, x | 0)); y = Math.max(0, Math.min(h - 1, y | 0));
+      var s0 = (y * w + x) * 4; if (!base[s0 + 3]) return;
+      var r0 = base[s0], g0 = base[s0 + 1], b0 = base[s0 + 2], lim = Math.pow(nuevo.tol * 2, 2);
+      var visto = new Uint8Array(w * h), pila = [y * w + x]; visto[y * w + x] = 1;
+      while (pila.length) {
+        var p = pila.pop(), k = p * 4;
+        var dr = base[k] - r0, dg = base[k + 1] - g0, db = base[k + 2] - b0;
+        if (!base[k + 3] || dr * dr + dg * dg + db * db > lim) continue;
+        m[p] = 1;
+        var px = p % w;
+        if (px > 0 && !visto[p - 1]) { visto[p - 1] = 1; pila.push(p - 1); }
+        if (px < w - 1 && !visto[p + 1]) { visto[p + 1] = 1; pila.push(p + 1); }
+        if (p >= w && !visto[p - w]) { visto[p - w] = 1; pila.push(p - w); }
+        if (p < w * (h - 1) && !visto[p + w]) { visto[p + w] = 1; pila.push(p + w); }
+      }
+    }
+    function pincel(x, y, val) {
+      var w = cache.w, h = cache.h, base = cache.base.data, m = nuevo.mask, r = Math.max(2, nuevo.pin * Math.max(w, h) / 200), r2 = r * r;
+      for (var yy = Math.max(0, Math.floor(y - r)); yy <= Math.min(h - 1, Math.ceil(y + r)); yy++) {
+        for (var xx = Math.max(0, Math.floor(x - r)); xx <= Math.min(w - 1, Math.ceil(x + r)); xx++) {
+          var dx = xx - x, dy = yy - y;
+          if (dx * dx + dy * dy <= r2 && base[(yy * w + xx) * 4 + 3]) m[yy * w + xx] = val;
+        }
+      }
     }
     function pintarPrev() {
       var p = $('#pr-prev');
       if (!nuevo.imagen) { p.innerHTML = ''; return; }
       if (nuevo.prev == null || nuevo.prev >= nuevo.colores.length) nuevo.prev = -1;
+      var marcar = nuevo.modo === 'marcar';
+      var herr = [['varita', 'Varita'], ['pincel', 'Pincel'], ['borrador', 'Borrador']].map(function (x) {
+        return '<button type="button" class="' + (nuevo.herr === x[0] ? 'primary' : '') + '" data-herr="' + x[0] + '">' + x[1] + '</button>';
+      }).join('');
       var sw = '<button type="button" class="sw sw-orig' + (nuevo.prev === -1 ? ' sel' : '') + '" data-pv="-1" title="Original" aria-label="Original"></button>' +
         nuevo.colores.map(function (c, i) {
           return '<button type="button" class="sw' + (nuevo.prev === i ? ' sel' : '') + '" data-pv="' + i + '" title="' + esc(c.n) + '" aria-label="' + esc(c.n) + '" style="background:' + esc(c.h) + '"></button>';
         }).join('');
-      p.innerHTML = '<canvas id="pr-cv" class="pr-prev" aria-label="Vista previa del mueble"></canvas>' +
-        '<div class="pr-sw" id="pr-sw">' + sw + '</div><p class="note" style="margin:6px 0 0">Toca un color para probarlo sobre tu imagen.</p>' +
-        (nuevo.transp < 5 ? '<div class="warnbox">Esta imagen no tiene fondo transparente: el color también cambiará el fondo. Usa un PNG con el mueble recortado (puedes quitar el fondo con herramientas gratuitas en internet).</div>' : '');
-      if (cache && cache.src === nuevo.imagen) return dibujarPrev();
+      p.innerHTML =
+        '<div class="pr-modos"><button type="button" class="' + (marcar ? 'primary' : '') + '" data-modo="marcar">1. Marcar la zona</button>' +
+        '<button type="button" class="' + (marcar ? '' : 'primary') + '" data-modo="probar">2. Probar colores</button></div>' +
+        '<canvas id="pr-cv" class="pr-prev" aria-label="Vista previa del mueble"></canvas>' +
+        (marcar
+          ? '<div class="pr-herr"><div class="pr-modos">' + herr + '<button type="button" data-act="deshacer">Deshacer</button><button type="button" data-act="limpiar">Borrar marca</button></div>' +
+            '<label>Parecido de color de la varita: <span id="v-tol">' + nuevo.tol + '</span></label><input type="range" min="5" max="100" value="' + nuevo.tol + '" data-sl="tol">' +
+            '<label>Tamaño del pincel: <span id="v-pin">' + nuevo.pin + '</span></label><input type="range" min="1" max="20" value="' + nuevo.pin + '" data-sl="pin"></div>' +
+            '<p class="note" style="margin:6px 0 0">Toca con la <strong>varita</strong> el mueble: se marca en verde todo lo parecido. Con el <strong>pincel</strong> agregas y con el <strong>borrador</strong> quitas. Solo lo marcado cambia de color; lo demás queda como está. Si no marcas nada, cambia toda la imagen.</p>'
+          : '<div class="pr-sw" id="pr-sw">' + sw + '</div><p class="note" style="margin:6px 0 0">Toca un color para probarlo' + (marcados() ? ' en la zona marcada' : ' sobre tu imagen') + '.</p>') +
+        (nuevo.transp < 5 && !marcados() && !marcar ? '<div class="warnbox">Esta imagen tiene fondo: el color también cambiará el fondo. Vuelve a "1. Marcar la zona" y toca el mueble con la varita.</div>' : '');
+      if (cache && cache.src === nuevo.imagen) return render();
       var img = new Image(), src = nuevo.imagen;
       img.onload = function () {
         var c2 = document.createElement('canvas'); c2.width = img.naturalWidth; c2.height = img.naturalHeight;
         var x2 = c2.getContext('2d'); x2.drawImage(img, 0, 0);
-        var base = x2.getImageData(0, 0, c2.width, c2.height);
-        cache = { src: src, w: c2.width, h: c2.height, base: base, lm: Tinte.luminanciaMedia(base.data) };
-        dibujarPrev();
+        cache = { src: src, w: c2.width, h: c2.height, base: x2.getImageData(0, 0, c2.width, c2.height) };
+        nuevo.mask = new Uint8Array(c2.width * c2.height);
+        render();
       };
       img.src = src;
+    }
+    // Arma el PNG final: los píxeles marcados llevan opacidad 254 y el resto 255.
+    function empaquetar() {
+      if (!cache || cache.src !== nuevo.imagen) return nuevo.imagen;
+      var data = new Uint8ClampedArray(cache.base.data), m = nuevo.mask, hay = marcados(), cambio = false;
+      for (var i = 0, k = 3; i < m.length; i++, k += 4) {
+        var a = data[k];
+        if (hay && m[i] && a === 255) { data[k] = Tinte.MARCA; cambio = true; }
+        else if (a === Tinte.MARCA) { data[k] = 255; cambio = true; }
+      }
+      if (!cambio) return nuevo.imagen;
+      var cv = document.createElement('canvas'); cv.width = cache.w; cv.height = cache.h;
+      cv.getContext('2d').putImageData(new ImageData(data, cache.w, cache.h), 0, 0);
+      return cv.toDataURL('image/png');
     }
     function pintarColores() {
       $('#pr-colores').innerHTML = nuevo.colores.map(function (c, i) {
@@ -238,7 +316,8 @@
       a.setMsg(msg, 'Procesando imagen…');
       imagenLiviana(f, 900, 1600000).then(function (r) {
         if (r.url.length > 3000000) throw new Error('La imagen es muy pesada. Usa una más pequeña.');
-        nuevo.imagen = r.url; nuevo.transp = r.transp;
+        nuevo.imagen = r.url; nuevo.transp = r.transp; cache = null; nuevo.mask = null; nuevo.deshacer = [];
+        nuevo.modo = r.transp < 5 ? 'marcar' : 'probar'; nuevo.prev = -1;
         a.setMsg(msg, ''); pintarPrev();
       }).catch(function (err) { a.setMsg(msg, err.message, 'err'); });
     });
@@ -246,17 +325,43 @@
       var row = e.target.closest('.pr-color'); if (!row || !e.target.dataset.k) return;
       var idx = parseInt(row.dataset.i, 10);
       nuevo.colores[idx][e.target.dataset.k] = e.target.value;
-      if (e.target.dataset.k === 'h' && nuevo.imagen) {
-        nuevo.prev = idx; dibujarPrev();
-        var sws = document.querySelectorAll('#pr-sw .sw');
-        sws.forEach(function (b) { b.classList.toggle('sel', parseInt(b.dataset.pv, 10) === idx); if (parseInt(b.dataset.pv, 10) === idx) b.style.background = e.target.value; });
-      }
+      if (e.target.dataset.k === 'h' && nuevo.imagen) { nuevo.prev = idx; nuevo.modo = 'probar'; pintarPrev(); }
     });
-    $('#pr-prev').addEventListener('click', function (e) {
-      var b = e.target.closest('.sw'); if (!b) return;
-      nuevo.prev = parseInt(b.dataset.pv, 10); dibujarPrev();
-      document.querySelectorAll('#pr-sw .sw').forEach(function (x) { x.classList.toggle('sel', x === b); });
+    var prev = $('#pr-prev');
+    prev.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.pv !== undefined) { nuevo.prev = parseInt(b.dataset.pv, 10); return pintarPrev(); }
+      if (b.dataset.modo) { nuevo.modo = b.dataset.modo; if (nuevo.modo === 'probar' && nuevo.prev < 0 && nuevo.colores.length) nuevo.prev = 0; return pintarPrev(); }
+      if (b.dataset.herr) { nuevo.herr = b.dataset.herr; return pintarPrev(); }
+      if (b.dataset.act === 'deshacer' && nuevo.deshacer.length) { nuevo.mask = nuevo.deshacer.pop(); render(); }
+      if (b.dataset.act === 'limpiar' && cache) { guardarDeshacer(); nuevo.mask = new Uint8Array(cache.w * cache.h); render(); }
     });
+    prev.addEventListener('input', function (e) {
+      var sl = e.target.dataset.sl; if (!sl) return;
+      nuevo[sl] = parseInt(e.target.value, 10);
+      var v = document.getElementById(sl === 'tol' ? 'v-tol' : 'v-pin'); if (v) v.textContent = nuevo[sl];
+    });
+    function punto(e) {
+      var cv = e.target, r = cv.getBoundingClientRect();
+      return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height };
+    }
+    prev.addEventListener('pointerdown', function (e) {
+      if (e.target.id !== 'pr-cv' || nuevo.modo !== 'marcar' || !cache) return;
+      e.preventDefault();
+      var pt = punto(e); guardarDeshacer();
+      if (nuevo.herr === 'varita') { varita(pt.x, pt.y); render(); return; }
+      trazo = { x: pt.x, y: pt.y, val: nuevo.herr === 'pincel' ? 1 : 0 };
+      try { e.target.setPointerCapture(e.pointerId); } catch (err) {}
+      pincel(pt.x, pt.y, trazo.val); render();
+    });
+    prev.addEventListener('pointermove', function (e) {
+      if (!trazo || e.target.id !== 'pr-cv') return;
+      var pt = punto(e), dx = pt.x - trazo.x, dy = pt.y - trazo.y, n = Math.max(1, Math.ceil(Math.sqrt(dx * dx + dy * dy) / 3));
+      for (var i = 1; i <= n; i++) pincel(trazo.x + dx * i / n, trazo.y + dy * i / n, trazo.val);
+      trazo.x = pt.x; trazo.y = pt.y; render();
+    });
+    function finTrazo() { trazo = null; }
+    prev.addEventListener('pointerup', finTrazo); prev.addEventListener('pointercancel', finTrazo);
     $('#pr-colores').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b || b.dataset.del === undefined) return;
       nuevo.colores.splice(parseInt(b.dataset.del, 10), 1); pintarColores();
@@ -271,10 +376,12 @@
       if (!nuevo.nombre.trim()) return a.setMsg(msg, 'Escribe el nombre del mueble.', 'err');
       if (!nuevo.imagen) return a.setMsg(msg, 'Sube la imagen del mueble.', 'err');
       if (!cols.length) return a.setMsg(msg, 'Agrega al menos un color con nombre.', 'err');
+      var imagenFinal = empaquetar();
+      if (imagenFinal.length > 3500000) return a.setMsg(msg, 'La imagen es muy pesada. Usa una más pequeña.', 'err');
       btn.disabled = true; a.setMsg(msg, 'Guardando…');
       a.sb.from('probadores').insert({
         user_id: a.S.session.user.id, nombre: nuevo.nombre.trim(), taller: a.S.set.taller_nombre || '', logo: a.S.set.logo || '',
-        whatsapp: telWa(nuevo.whatsapp), colores: cols.map(function (c) { return { n: c.n.trim(), h: c.h }; }), imagen: nuevo.imagen
+        whatsapp: telWa(nuevo.whatsapp), colores: cols.map(function (c) { return { n: c.n.trim(), h: c.h }; }), imagen: imagenFinal
       }).then(function (r) {
         btn.disabled = false;
         if (r.error) return a.setMsg(msg, a.errText(r.error), 'err');
@@ -337,11 +444,11 @@
         cx.drawImage(img, 0, 0);
         var base = cx.getImageData(0, 0, cv.width, cv.height);
         var out = cx.createImageData(cv.width, cv.height);
-        var lm = Tinte.luminanciaMedia(base.data);
+        var marc = Tinte.hayMarcados(base.data), lm = Tinte.luminanciaMedia(base.data, marc);
         function elegir(i) {
           var nombre = 'Original';
           if (i < 0) cx.putImageData(base, 0, 0);
-          else { Tinte.aplicarTinte(base.data, out.data, cols[i].h, lm); cx.putImageData(out, 0, 0); nombre = cols[i].n; }
+          else { Tinte.aplicarTinte(base.data, out.data, cols[i].h, lm, marc); cx.putImageData(out, 0, 0); nombre = cols[i].n; }
           a.$('#cn').textContent = nombre;
           root.querySelectorAll('.sw').forEach(function (b) { b.classList.toggle('sel', parseInt(b.dataset.i, 10) === i); });
           var p = a.$('#pedir');

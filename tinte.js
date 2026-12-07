@@ -8,12 +8,23 @@
     return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
   }
 
+  // Zona a pintar: el taller marca con el pincel la parte del mueble que cambia de color.
+  // Las marcas viajan dentro del mismo PNG: un píxel marcado tiene opacidad 254 (imperceptible).
+  // Si la imagen no trae ninguna marca, se pinta todo lo que no sea transparente.
+  var MARCA = 254;
+  function hayMarcados(src) {
+    var n = 0;
+    for (var i = 3; i < src.length; i += 4) if (src[i] === MARCA && ++n >= 20) return true;
+    return false;
+  }
+
   // Luminosidad media de los píxeles visibles (0 a 255), ponderada por su opacidad.
-  function luminanciaMedia(src) {
+  // Con marc = true solo cuentan los píxeles marcados.
+  function luminanciaMedia(src, marc) {
     var suma = 0, peso = 0;
     for (var i = 0; i < src.length; i += 4) {
       var a = src[i + 3];
-      if (!a) continue;
+      if (!a || (marc && a !== MARCA)) continue;
       var l = 0.2126 * src[i] + 0.7152 * src[i + 1] + 0.0722 * src[i + 2];
       suma += l * a; peso += a;
     }
@@ -21,13 +32,15 @@
   }
 
   // Escribe en dst el resultado de teñir src con el color hex. Los píxeles transparentes quedan transparentes.
-  function aplicarTinte(src, dst, hex, lumMedia) {
+  // Con marc = true solo se tiñen los marcados; el resto queda como estaba.
+  function aplicarTinte(src, dst, hex, lumMedia, marc) {
     var c = hexToRgb(hex);
-    var lm = lumMedia || luminanciaMedia(src);
+    var lm = lumMedia || luminanciaMedia(src, marc);
     if (lm < 1) lm = 1;
     for (var i = 0; i < src.length; i += 4) {
       var a = src[i + 3];
-      dst[i + 3] = a;
+      if (marc && a !== MARCA) { dst[i] = src[i]; dst[i + 1] = src[i + 1]; dst[i + 2] = src[i + 2]; dst[i + 3] = a; continue; }
+      dst[i + 3] = marc ? 255 : a;
       if (!a) { dst[i] = dst[i + 1] = dst[i + 2] = 0; continue; }
       var l = 0.2126 * src[i] + 0.7152 * src[i + 1] + 0.0722 * src[i + 2];
       var sombra = l / lm;
@@ -47,7 +60,7 @@
     return total ? t / total * 100 : 0;
   }
 
-  var api = { hexToRgb: hexToRgb, luminanciaMedia: luminanciaMedia, aplicarTinte: aplicarTinte, porcentajeTransparente: porcentajeTransparente };
+  var api = { MARCA: MARCA, hayMarcados: hayMarcados, hexToRgb: hexToRgb, luminanciaMedia: luminanciaMedia, aplicarTinte: aplicarTinte, porcentajeTransparente: porcentajeTransparente };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Tinte = api;
 })(typeof window !== 'undefined' ? window : this);

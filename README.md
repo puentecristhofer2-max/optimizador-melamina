@@ -130,7 +130,7 @@ Las reglas están en la base de datos (`schema.sql`), no solo en la pantalla:
 
 - **Plantillas**: en "Nueva", abre "Plantilla", escribe ancho, alto y fondo, y se arman las piezas, bisagras y jaladores. Es un punto de partida: revisa y ajusta. No incluye fondo de hardboard ni cajones.
 - **Propuesta para el cliente**: botón "Propuesta para el cliente" en la cotización (o "Propuesta" en la lista). Muestra logo, datos del taller, lo que incluye, precio, adelanto y condiciones, sin costos internos. Con **Compartir PDF** se envía el archivo (con el logo del taller) por WhatsApp desde el celular; **Descargar PDF** lo guarda, e **Imprimir** abre la ventana de impresión. Los datos del taller se llenan en **Mis precios**, sección "Datos del taller".
-- **Probador de colores**: en "Probador" el taller sube una imagen PNG del mueble con fondo transparente, elige los colores y obtiene un enlace. El cliente final lo abre sin crear cuenta, cambia el color y pide la cotización por WhatsApp. El tinte conserva luces y sombras; funciona bien con colores lisos y no reproduce la textura de la veta.
+- **Probador de colores**: en "Probador" el taller sube la foto o imagen del mueble. Con la **varita** toca el mueble y se marca en verde la parte que cambia de color (todo lo parecido); con el **pincel** y el **borrador** corrige. Lo que no se marca queda como está, así que la foto puede tener paredes, piso u otros objetos. Después prueba los colores sobre la imagen, elige los colores y obtiene un enlace. El cliente final lo abre sin crear cuenta, cambia el color y pide la cotización por WhatsApp. El tinte conserva luces y sombras; funciona bien con colores lisos y no reproduce la textura de la veta.
 
 ### Privacidad del probador
 

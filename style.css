@@ -195,3 +195,7 @@ textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; 
 .pr-sw{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .pr-sw .sw{width:36px;height:36px}
 canvas.pr-prev{width:auto}
+.pr-modos{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.pr-herr{margin-top:10px;display:grid;gap:4px}
+.pr-herr input[type=range]{width:100%}
+#pr-cv{touch-action:none;cursor:crosshair}
