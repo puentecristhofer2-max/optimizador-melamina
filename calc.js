@@ -14,7 +14,7 @@
   var DEFAULT_MELAMINAS = [
     { id: 'u', n: 'Color uniforme', plancha: 150, cd: 1.2, cg: 2.2, veta: false },
     { id: 'v', n: 'Con vetas', plancha: 170, cd: 1.5, cg: 2.6, veta: true },
-    { id: 'h', n: 'Hardboard 3 mm (fondos)', plancha: 40, cd: 0, cg: 0, veta: false }
+    { id: 'h', n: 'Hardboard 3 mm', plancha: 40, cd: 0, cg: 0, veta: false }
   ];
   var DEFAULT_SET = {
     pl: 2440, pw: 1830, desp: 10, margen: 20,
@@ -41,7 +41,7 @@
       lista = [
         { id: 'u', n: 'Color uniforme', plancha: pu != null ? pu : 150, cd: cu != null ? cu : 1.2, cg: P.canto_ug != null ? P.canto_ug : 2.2, veta: false },
         { id: 'v', n: 'Con vetas', plancha: P.plancha_v != null ? P.plancha_v : 170, cd: cv != null ? cv : 1.5, cg: P.canto_vg != null ? P.canto_vg : 2.6, veta: true },
-        { id: 'h', n: 'Hardboard 3 mm (fondos)', plancha: 40, cd: 0, cg: 0, veta: false }
+        { id: 'h', n: 'Hardboard 3 mm', plancha: 40, cd: 0, cg: 0, veta: false }
       ];
     }
     var vistos = {};

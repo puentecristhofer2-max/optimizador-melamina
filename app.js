@@ -257,22 +257,24 @@
         '<section class="card"><h2>Trabajo</h2><div class="row2" style="margin-top:12px">' +
         '<div><label for="cli">Cliente</label><input type="text" id="cli" value="' + esc(q.client) + '" placeholder="Nombre del cliente"></div>' +
         '<div><label for="mue">Mueble</label><input type="text" id="mue" value="' + esc(q.furniture) + '" placeholder="Ej: Closet 2 puertas"></div></div></section>' +
-        '<details class="card" id="plantilla"><summary>Plantilla: armar las piezas automáticamente</summary><div class="stack" style="margin-top:12px">' +
-        '<p class="hint" style="margin:0">Escribe las medidas y se llenan las piezas, las bisagras y los jaladores. Reemplaza las piezas actuales. Es un punto de partida: revisa y ajusta. Incluye zócalo, fondo y cajones si los pides. Revisa y ajusta.</p>' +
-        '<div class="row2"><div><label for="pl-tipo">Mueble</label><select id="pl-tipo">' +
-        Object.keys(window.Plantillas.PLANTILLAS).map(function (k) { return '<option value="' + k + '">' + window.Plantillas.PLANTILLAS[k].nombre + '</option>'; }).join('') +
-        '</select></div><div><label for="pl-cuerpo">Melamina del cuerpo</label><select id="pl-cuerpo">' + opcionesMel(S.prices.melaminas, '') + '</select></div></div>' +
-        '<div class="row2" id="pl-puerta-fila"><div><label for="pl-puerta">Melamina de las puertas</label><select id="pl-puerta"><option value="">Igual que el cuerpo</option>' + opcionesMel(S.prices.melaminas, '') + '</select></div><div></div></div>' +
-        '<div class="fields"><div><label for="pl-a">Ancho (mm)</label><input type="number" inputmode="decimal" min="0" id="pl-a" value="1200"></div>' +
-        '<div><label for="pl-h">Alto (mm)</label><input type="number" inputmode="decimal" min="0" id="pl-h" value="2000"></div>' +
-        '<div><label for="pl-f">Fondo (mm)</label><input type="number" inputmode="decimal" min="0" id="pl-f" value="550"></div>' +
-        '<div id="pl-pr" style="display:contents"><div><label for="pl-p">Puertas</label><input type="number" inputmode="numeric" min="0" id="pl-p" value="2"></div>' +
-        '<div><label for="pl-r">Repisas</label><input type="number" inputmode="numeric" min="0" id="pl-r" value="3"></div></div>' +
-        '<div><label for="pl-z">Zócalo: alto (mm)</label><input type="number" inputmode="decimal" min="0" id="pl-z" value="100"></div>' +
-        '<div><label for="pl-c">Cajones</label><input type="number" inputmode="numeric" min="0" id="pl-c" value="0"></div>' +
-        '<div><label for="pl-hc">Alto del frente de cajón (mm)</label><input type="number" inputmode="decimal" min="0" id="pl-hc" value="180"></div></div>' +
-        '<div class="row2" id="pl-fondo-fila"><div><label for="pl-fondo">Fondo del mueble (atrás)</label><select id="pl-fondo"><option value="">Sin fondo</option>' + opcionesMel(S.prices.melaminas, (S.prices.melaminas.filter(function (m) { return /hardboard|fibro|mdf|delgad/i.test(m.n); })[0] || {}).id) + '</select></div><div></div></div>' +
-        '<p class="hint" style="margin:0">El fondo y el fondo de los cajones usan el material que elijas (por ejemplo Hardboard 3 mm). Agrégalo en Mis precios si no lo ves en la lista. Los cajones suman sus correderas y jaladores.</p>' +
+        '<details class="card" id="plantilla"><summary>Plantilla: armar las piezas con un esquema</summary><div class="stack" style="margin-top:12px">' +
+        '<p class="hint" style="margin:0">Elige el mueble y escribe sus medidas: el esquema se dibuja solo. Las puertas se descuentan del zócalo y de los cajones. Reemplaza las piezas actuales; es un punto de partida, revisa y ajusta.</p>' +
+        '<div class="pl-tipos" id="pl-tipos">' +
+        Object.keys(window.Plantillas.PLANTILLAS).map(function (k) { return '<button type="button" data-tipo="' + k + '" aria-pressed="' + (k === 'closet') + '">' + window.Plantillas.PLANTILLAS[k].nombre + '</button>'; }).join('') + '</div>' +
+        '<div id="pl-dib" class="pl-dib"></div><p class="pl-av" id="pl-av" hidden></p>' +
+        '<div class="fields">' +
+        '<div><label for="pl-a">Ancho (A) mm</label><input type="number" inputmode="decimal" min="0" id="pl-a" value="1200"></div>' +
+        '<div><label for="pl-h">Alto (H) mm</label><input type="number" inputmode="decimal" min="0" id="pl-h" value="2000"></div>' +
+        '<div><label for="pl-f">Fondo (F) mm</label><input type="number" inputmode="decimal" min="0" id="pl-f" value="550"></div>' +
+        '<div data-solo="puertas"><label for="pl-p">Puertas</label><input type="number" inputmode="numeric" min="0" id="pl-p" value="2"></div>' +
+        '<div data-solo="puertas"><label for="pl-r">Repisas</label><input type="number" inputmode="numeric" min="0" id="pl-r" value="3"></div>' +
+        '<div data-solo="zocalo"><label for="pl-z">Zócalo: alto (mm)</label><input type="number" inputmode="decimal" min="0" id="pl-z" value="100"></div>' +
+        '<div data-solo="cajones"><label for="pl-c">Cajones</label><input type="number" inputmode="numeric" min="0" id="pl-c" value="0"></div>' +
+        '<div data-solo="cajones"><label for="pl-hc">Alto del frente de cajón (mm)</label><input type="number" inputmode="decimal" min="0" id="pl-hc" value="180"></div></div>' +
+        '<div class="row2"><div><label for="pl-cuerpo">Melamina del cuerpo</label><select id="pl-cuerpo">' + opcionesMel(S.prices.melaminas, '') + '</select></div>' +
+        '<div data-solo="puertas cajones"><label for="pl-puerta">Melamina de puertas y frentes</label><select id="pl-puerta"><option value="">Igual que el cuerpo</option>' + opcionesMel(S.prices.melaminas, '') + '</select></div></div>' +
+        '<div class="row2" data-solo="fondo"><div><label for="pl-fondo">Fondo del mueble (atrás)</label><select id="pl-fondo"><option value="">Sin fondo</option>' + opcionesMel(S.prices.melaminas, (S.prices.melaminas.filter(function (m) { return /hardboard|fibro|mdf|delgad/i.test(m.n); })[0] || {}).id) + '</select></div><div></div></div>' +
+        '<p class="hint" style="margin:0">El fondo y el fondo de los cajones usan el material que elijas (por ejemplo Hardboard 3 mm; agrégalo en Mis precios si no lo ves). Los cajones suman sus correderas y jaladores.</p>' +
         '<div class="actions" style="margin:0"><button type="button" class="primary" id="pl-armar">Armar piezas</button></div><div class="msg" id="pl-msg" aria-live="polite"></div></div></details>' +
         '<section class="card"><div class="card-head"><h2>Piezas</h2><button type="button" class="primary" id="add">+ Agregar pieza</button></div>' +
         '<p class="hint">Medidas en milímetros. Material: color uniforme o con vetas (las piezas con vetas no se giran). En cantos, en cada lado largo y corto elige si lleva tapacanto delgado, grueso o uno de cada uno.</p>' +
@@ -401,15 +403,34 @@
         pintarPiezas(); recalc();
         var f = $('#piezas').lastElementChild; if (f) f.querySelector('input').focus();
       });
-      var Pl = window.Plantillas;
-      function plRelleno() {
-        var def = Pl.PLANTILLAS[$('#pl-tipo').value];
-        $('#pl-a').value = def.a; $('#pl-h').value = def.h; $('#pl-f').value = def.f; $('#pl-p').value = def.p; $('#pl-r').value = def.r; $('#pl-z').value = def.z;
-        $('#pl-pr').style.display = def.puertas ? 'contents' : 'none';
-        $('#pl-puerta-fila').style.display = def.puertas ? '' : 'none';
-        $('#pl-fondo-fila').style.display = def.puertas ? '' : 'none';
+      var Pl = window.Plantillas, plTipo = 'closet';
+      function plLeer() {
+        return { a: $('#pl-a').value, h: $('#pl-h').value, f: $('#pl-f').value, p: $('#pl-p').value, r: $('#pl-r').value, z: $('#pl-z').value,
+          c: $('#pl-c').value, hc: $('#pl-hc').value, fondo: $('#pl-fondo').value, cuerpo: $('#pl-cuerpo').value, puerta: $('#pl-puerta').value };
       }
-      $('#pl-tipo').addEventListener('change', plRelleno);
+      function plActualizar() {
+        var def = Pl.PLANTILLAS[plTipo];
+        root.querySelectorAll('#plantilla [data-solo]').forEach(function (el) {
+          el.hidden = !el.dataset.solo.split(' ').some(function (k) { return def[k]; });
+        });
+        $('#pl-dib').innerHTML = Pl.dibujo(plTipo, plLeer());
+        var L = Pl.layout(plTipo, plLeer()), av = $('#pl-av');
+        av.hidden = !(L && L.avisos.length); av.textContent = L ? L.avisos.join(' ') : '';
+      }
+      function plRelleno() {
+        var def = Pl.PLANTILLAS[plTipo];
+        $('#pl-a').value = def.a; $('#pl-h').value = def.h; $('#pl-f').value = def.f; $('#pl-p').value = def.p; $('#pl-r').value = def.r;
+        $('#pl-z').value = def.z; $('#pl-c').value = def.c; $('#pl-hc').value = def.hc;
+        root.querySelectorAll('#pl-tipos button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.tipo === plTipo)); });
+        plActualizar();
+      }
+      $('#pl-tipos').addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        plTipo = b.dataset.tipo; plRelleno();
+      });
+      $('#plantilla').addEventListener('input', plActualizar);
+      $('#plantilla').addEventListener('toggle', plActualizar);
+      plActualizar();
       $('#pl-armar').addEventListener('click', function () {
         var b = this, msg = $('#pl-msg');
         var hay = q.data.pieces.some(function (p) { return num(p.l) > 0 && num(p.w) > 0; });
@@ -419,14 +440,14 @@
           return;
         }
         b.dataset.armed = ''; b.textContent = 'Armar piezas';
-        var res = Pl.generar($('#pl-tipo').value, { a: $('#pl-a').value, h: $('#pl-h').value, f: $('#pl-f').value, p: $('#pl-p').value, r: $('#pl-r').value, z: $('#pl-z').value, c: $('#pl-c').value, hc: $('#pl-hc').value, fondo: $('#pl-tipo').value === 'escritorio' ? '' : $('#pl-fondo').value, cuerpo: $('#pl-cuerpo').value, puerta: $('#pl-puerta').value });
+        var res = Pl.generar(plTipo, plLeer());
         if (!res || !res.pieces.length) return setMsg(msg, 'Revisa las medidas: ancho, alto y fondo deben ser mayores que cero.', 'err');
         q.data.pieces = res.pieces;
         q.data.hw.bisagra = res.hw.bisagra; q.data.hw.jalador = res.hw.jalador; q.data.hw.corredera = res.hw.corredera;
         $('#hw-bisagra').value = res.hw.bisagra; $('#hw-jalador').value = res.hw.jalador; $('#hw-corredera').value = res.hw.corredera;
         if (!q.furniture.trim()) { q.furniture = res.nombre; $('#mue').value = res.nombre; }
         pintarPiezas(); recalc();
-        setMsg(msg, 'Listo. Revisa y ajusta las medidas si hace falta.', 'ok');
+        setMsg(msg, res.avisos.length ? 'Piezas armadas, pero revisa el aviso del esquema.' : 'Listo. Revisa y ajusta las medidas si hace falta.', res.avisos.length ? 'err' : 'ok');
       });
       $('#prop').addEventListener('click', function () { go('propuesta'); });
       $('#corte').addEventListener('click', function () { go('corte'); });

@@ -213,3 +213,19 @@ canvas.pr-prev{width:auto}
 .plancha figcaption { font-size: 12px; margin-bottom: 4px; color: #44524c; }
 .plancha-svg { width: 100%; height: auto; display: block; font-family: inherit; fill: #1b2420; }
 @media print { .corte .corte-sec { break-inside: auto; } .plancha { break-inside: avoid; } }
+
+/* esquema de la plantilla */
+.pl-tipos { display: flex; flex-wrap: wrap; gap: 8px; }
+.pl-tipos button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.pl-dib { display: flex; justify-content: center; }
+.dg { width: 100%; max-width: 460px; height: auto; display: block; font-family: var(--font-body); fill: var(--fg); }
+.dg .dg-body { fill: var(--surface); stroke: var(--fg); stroke-width: 1.2; }
+.dg .dg-side { fill: var(--surface-2); stroke: var(--fg); stroke-width: 0.8; }
+.dg .dg-zoc { fill: var(--surface-2); stroke: var(--muted); stroke-width: 0.8; stroke-dasharray: 3 2; }
+.dg .dg-door { fill: color-mix(in srgb, var(--accent) 16%, var(--surface)); stroke: var(--fg); stroke-width: 1; }
+.dg .dg-handle { fill: var(--fg); stroke: none; }
+.dg .dg-rep { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 2; }
+.dg .dg-cota { stroke: var(--muted); stroke-width: 1; }
+.dg .dg-med { fill: var(--accent); font-weight: 600; }
+.dg .dg-leyenda { fill: var(--muted); }
+.pl-av { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); font-size: 0.85rem; }
