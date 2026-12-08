@@ -227,7 +227,7 @@
   ];
 
   var offEditor = null;
-  var MODOS = [['porc', 'Porcentaje del material'], ['mueble', 'Monto por este mueble'], ['m2', 'Por m² de piezas'], ['dia', 'Por días de trabajo']];
+  var MODOS = [['porc', 'Porcentaje del material'], ['mueble', 'Monto por este mueble'], ['m2', 'Por m² de piezas'], ['dia', 'Por días de trabajo'], ['ninguna', 'Sin cobro de mano de obra (solo material)']];
   function modoActual(q) { return q.data.mo_modo || S.set.mo_modo || 'porc'; }
   function moExtra(q) {
     var m = modoActual(q);
@@ -238,6 +238,7 @@
       return '<label for="mo-dias">Días de trabajo</label><input type="number" inputmode="decimal" min="0" step="any" id="mo-dias" value="' + esc(q.data.mo_dias) + '">' +
         '<p class="note">Tarifa por día: S/ ' + esc(num(S.set.mo_dia)) + '. Se cambia en Mis precios.</p>';
     }
+    if (m === 'ninguna') return '<p class="note">No se cobra mano de obra en esta cotización: solo material, herrajes y tu margen.</p>';
     if (m === 'm2') return '<p class="note">Tarifa: S/ ' + esc(num(S.set.mo_m2)) + ' por m² de piezas. Se cambia en Mis precios.</p>';
     return '<p class="note">' + esc(num(S.set.mo)) + '% del material. Se cambia en Mis precios.</p>';
   }
@@ -331,7 +332,7 @@
       $('#planchas').innerHTML = pl;
       var h = r.items.map(function (it) { return '<div class="line"><span>' + esc(it[0]) + '</span><span>' + money(it[1]) + '</span></div>'; }).join('');
       h += '<div class="line strong"><span>Material</span><span>' + money(r.material) + '</span></div>';
-      h += '<div class="line"><span>' + esc(r.manoLabel) + '</span><span>' + money(r.mano) + '</span></div>';
+      if (r.modo !== 'ninguna') h += '<div class="line"><span>' + esc(r.manoLabel) + '</span><span>' + money(r.mano) + '</span></div>';
       h += '<div class="line"><span>Margen (' + num(c.Sx.margen) + '%)</span><span>' + money(r.ganancia) + '</span></div>';
       if (q.data.igv) h += '<div class="line"><span>IGV (18%)</span><span>' + money(r.igv) + '</span></div>';
       $('#lineas').innerHTML = h;

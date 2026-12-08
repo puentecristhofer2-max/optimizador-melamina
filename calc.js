@@ -4,7 +4,7 @@
    Cada taller arma su lista de melaminas (nombre, precio de plancha, canto delgado y grueso).
    Las que tienen vetas nunca se giran; las demás se pueden girar si el usuario lo permite.
    Mano de obra: 'porc' (% del material), 'mueble' (monto por este mueble),
-   'm2' (S/ por m² de piezas) o 'dia' (días de trabajo × tarifa diaria). */
+   'm2' (S/ por m² de piezas), 'dia' (días de trabajo × tarifa diaria) o 'ninguna' (solo venden material). */
 (function (root) {
   var DEFAULT_PRICES = {
     bisagra: 3.5, corredera: 28, jalador: 7, led: 15, fuente: 35, acrilico: 180
@@ -169,7 +169,10 @@
 
     var modo = q.mo_modo || S.mo_modo || 'porc';
     var mano, manoLabel;
-    if (modo === 'mueble') {
+    if (modo === 'ninguna') {
+      mano = 0;
+      manoLabel = 'Sin mano de obra (solo material)';
+    } else if (modo === 'mueble') {
       mano = num(q.mo_monto);
       manoLabel = 'Mano de obra (por este mueble)';
     } else if (modo === 'm2') {

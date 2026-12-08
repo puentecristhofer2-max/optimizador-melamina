@@ -43,8 +43,9 @@
   function lista(q, r) {
     var d = q.data || {}, hw = d.hw || {}, n = Calc.num, out = [];
     var nom = (r && r.usadas && r.usadas.length) ? r.usadas : [];
-    var mel = 'Fabricación en melamina de 18 mm' + (nom.length ? ' (' + nom.join(', ') + ')' : '');
-    out.push(mel + ', con tapacanto');
+    var sinMO = r && r.modo === 'ninguna';
+    var mel = (sinMO ? 'Melamina de 18 mm' : 'Fabricación en melamina de 18 mm') + (nom.length ? ' (' + nom.join(', ') + ')' : '');
+    out.push(mel + (sinMO ? ', cortada y con tapacanto' : ', con tapacanto'));
     var her = [];
     if (n(hw.bisagra) > 0) her.push(n(hw.bisagra) + ' bisagras');
     if (n(hw.corredera) > 0) her.push(n(hw.corredera) + ' pares de correderas');

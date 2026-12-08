@@ -125,6 +125,7 @@ Las reglas están en la base de datos (`schema.sql`), no solo en la pantalla:
 ## Funciones para vender
 
 - **Lista de melaminas propia**: en **Mis precios**, "Mis melaminas", cada taller agrega los colores o marcas que trabaja (por ejemplo Roble Sonoma, Nogal, Blanco) con su precio de plancha y de tapacanto delgado y grueso, y marca si tiene vetas (esas piezas no se giran). En cada pieza se elige la melamina. Los precios de un taller no afectan a otros.
+- **Mano de obra opcional**: se puede cobrar por porcentaje del material, monto por mueble, por m², por días de trabajo o **sin cobro** (cuando solo venden material); en ese caso la propuesta dice "Melamina cortada y con tapacanto" y no muestra mano de obra.
 - **Tapacanto delgado y grueso por lado**: en cada lado largo y corto de la pieza eliges ningún lado, 1 o 2 delgados, 1 o 2 gruesos, o 1 grueso + 1 delgado, y cada metro se cobra con su precio.
 - **Precios fijos por cotización**: al guardar una cotización se guardan también los precios de ese día. Si después cambias tus precios, las cotizaciones guardadas no cambian de monto; con el botón "Usar precios de hoy" se recalculan.
 
