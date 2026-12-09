@@ -7,9 +7,10 @@
   var G = 2;    // holgura entre frentes y en los bordes
 
   var PLANTILLAS = {
-    closet:     { nombre: 'Armario o closet',          a: 1200, h: 2000, f: 550, p: 2, r: 3, z: 100, c: 0, hc: 180, cuerpo: true,  puertas: true,  cajones: true,  zocalo: true,  fondo: true  },
-    bajo:       { nombre: 'Mueble bajo (cocina, TV)',  a: 1200, h: 720,  f: 550, p: 2, r: 1, z: 100, c: 0, hc: 180, cuerpo: true,  puertas: true,  cajones: true,  zocalo: true,  fondo: true  },
+    closet:     { nombre: 'Armario o closet',          a: 1200, h: 2000, f: 550, p: 2, r: 3, z: 100, c: 0, hc: 180, cuerpo: true,  puertas: true,  cajones: true,  zocalo: true,  fondo: true, altoc: true },
+    bajo:       { nombre: 'Mueble bajo (cocina, TV)',  a: 1200, h: 720,  f: 550, p: 2, r: 1, z: 100, c: 0, hc: 180, cuerpo: true,  puertas: true,  cajones: true,  zocalo: true,  fondo: true, altoc: true },
     alto:       { nombre: 'Mueble alto (colgado)',     a: 1200, h: 700,  f: 330, p: 2, r: 1, z: 0,   c: 0, hc: 180, cuerpo: true,  puertas: true,  cajones: false, zocalo: false, fondo: true  },
+    cajonera:   { nombre: 'Cajonera móvil',         a: 400,  h: 630,  f: 450, p: 0, r: 0, z: 0,   c: 2, hc: 0,   gr: 300, cuerpo: true, puertas: false, cajones: true, zocalo: false, fondo: true, movil: true, grande: true },
     escritorio: { nombre: 'Escritorio',                a: 1400, h: 750,  f: 600, p: 0, r: 0, z: 0,   c: 0, hc: 150, cuerpo: false, puertas: false, cajones: false, zocalo: false, fondo: false },
     mesa:       { nombre: 'Mesa',                      a: 1200, h: 750,  f: 700, p: 0, r: 0, z: 0,   c: 0, hc: 150, cuerpo: false, puertas: false, cajones: false, zocalo: false, fondo: false }
   };
@@ -32,9 +33,20 @@
     L.HC = n(d.hc) || def.hc;
     L.P = def.puertas ? n(d.p) : 0;
     L.R = def.puertas ? n(d.r) : 0;
-    L.altoP = L.H - L.Z - L.C * L.HC - (L.C + 2) * G;
+    L.GR = def.grande ? n(d.gr) : 0;
+    L.frentes = [];   // alto de cada frente de cajón, de abajo hacia arriba
+    if (L.GR > 0) L.frentes.push(L.GR);
+    if (def.movil) {
+      // la cajonera llena todo el alto: los frentes chicos se reparten lo que sobra
+      var nf = L.C + (L.GR > 0 ? 1 : 0);
+      L.HC = L.C > 0 ? Math.floor((L.H - L.GR - (nf + 1) * G) / L.C) : 0;
+      if (L.C > 0 && L.HC < 80) L.avisos.push('Los frentes chicos quedan muy bajos (' + L.HC + ' mm). Reduce el cajón grande o los cajones.');
+    }
+    for (var q = 0; q < L.C; q++) L.frentes.push(L.HC);
+    var sumF = 0; L.frentes.forEach(function (h) { sumF += h; });
+    L.altoP = L.H - L.Z - sumF - (L.frentes.length + 2) * G;
     L.anchoP = L.P ? Math.round(L.A / L.P - 3) : 0;
-    if (L.C > 0 && L.Z + L.C * (L.HC + G) + 2 * E > L.H) L.avisos.push('Los cajones no caben en el alto del mueble: reduce los cajones, su alto o el zócalo.');
+    if (!def.movil && L.C > 0 && L.Z + L.C * (L.HC + G) + 2 * E > L.H) L.avisos.push('Los cajones no caben en el alto del mueble: reduce los cajones, su alto o el zócalo.');
     if (L.P > 0 && L.altoP <= 0) L.avisos.push('No queda espacio para puertas: con ese zócalo y esos cajones sobran ' + Math.abs(L.altoP) + ' mm. Pon 0 puertas o reduce el zócalo o los cajones.');
     else if (L.P > 0 && L.altoP < 250) L.avisos.push('Las puertas quedan muy bajas (' + L.altoP + ' mm). Revisa el zócalo y los cajones.');
     return L;
@@ -48,11 +60,12 @@
     if (!L) return null;
     var A = L.A, H = L.H, F = L.F, def = L.def;
     var base = d.cuerpo || 'u', puerta = d.puerta || base, fondoMat = def.fondo ? (d.fondo || '') : '';
-    var pieces = [], hw = { bisagra: 0, jalador: 0, corredera: 0 };
+    var pieces = [], hw = { bisagra: 0, jalador: 0, corredera: 0, garrucha: 0, chapa: 0 };
 
     if (def.cuerpo) {
       pieces.push({ n: 'Lateral', m: base, l: H, w: F, q: 2, cl: 1, ca: 0 });
       pieces.push({ n: 'Techo y piso', m: base, l: A - 2 * E, w: F, q: 2, cl: 1, ca: 0 });
+      if (def.movil) pieces.push({ n: 'Listón (delantero y trasero)', m: base, l: A - 2 * E, w: 80, q: 2, cl: 1, ca: 0 });
       if (L.Z > 0) pieces.push({ n: 'Zócalo', m: base, l: A - 2 * E, w: L.Z, q: 1, cl: 1, ca: 0 });
       if (L.R > 0) pieces.push({ n: 'Repisa', m: base, l: A - 2 * E, w: F - 20, q: L.R, cl: 1, ca: 0 });
       if (L.P > 0 && L.altoP > 0) {
@@ -61,16 +74,22 @@
         hw.jalador = L.P;
       }
       if (fondoMat) pieces.push({ n: 'Fondo del mueble', m: fondoMat, l: Math.max(A, H) - 4, w: Math.min(A, H) - 4, q: 1, cl: 0, ca: 0 });
-      if (L.C > 0) {
+      if (L.frentes.length > 0) {
         var prof = Math.max(250, Math.floor((F - 50) / 50) * 50);
-        var caja = A - 2 * E - 26, altoC = Math.max(60, L.HC - 40);
-        pieces.push({ n: 'Frente de cajón', m: puerta, l: A - 3, w: L.HC, q: L.C, cl: 2, ca: 2 });
-        pieces.push({ n: 'Lateral de cajón (corredera ' + prof + ')', m: base, l: prof, w: altoC, q: 2 * L.C, cl: 1, ca: 0 });
-        pieces.push({ n: 'Delantero de cajón', m: base, l: caja - 2 * E, w: altoC, q: L.C, cl: 1, ca: 0 });
-        pieces.push({ n: 'Trasero de cajón', m: base, l: caja - 2 * E, w: altoC, q: L.C, cl: 0, ca: 0 });
-        pieces.push({ n: 'Fondo de cajón', m: fondoMat || base, l: caja - 10, w: prof - 10, q: L.C, cl: 0, ca: 0 });
-        hw.corredera = L.C; hw.jalador += L.C;
+        var caja = A - 2 * E - 26, nF = L.frentes.length;
+        var grupos = {};
+        L.frentes.forEach(function (h) { grupos[h] = (grupos[h] || 0) + 1; });
+        Object.keys(grupos).forEach(function (h) {
+          h = +h; var c = grupos[h], altoC = Math.max(60, h - 40), et = Object.keys(grupos).length > 1 ? ' ' + h : '';
+          pieces.push({ n: 'Frente de cajón' + et, m: puerta, l: A - 3, w: h, q: c, cl: 2, ca: 2 });
+          pieces.push({ n: 'Lateral de cajón' + et + ' (corredera ' + prof + ')', m: base, l: prof, w: altoC, q: 2 * c, cl: 1, ca: 0 });
+          pieces.push({ n: 'Delantero de cajón' + et, m: base, l: caja - 2 * E, w: altoC, q: c, cl: 1, ca: 0 });
+          pieces.push({ n: 'Trasero de cajón' + et, m: base, l: caja - 2 * E, w: altoC, q: c, cl: 0, ca: 0 });
+        });
+        pieces.push({ n: 'Fondo de cajón', m: fondoMat || base, l: caja - 10, w: prof - 10, q: nF, cl: 0, ca: 0 });
+        hw.corredera = nF; hw.jalador += nF;
       }
+      if (def.movil) { hw.garrucha = 4; hw.chapa = 1; }
     } else if (tipo === 'escritorio') {
       pieces.push({ n: 'Tablero', m: base, l: A, w: F, q: 1, cl: 2, ca: 2 });
       pieces.push({ n: 'Lateral', m: base, l: H - E, w: F - 50, q: 2, cl: 1, ca: 0 });
@@ -107,11 +126,11 @@
         if (L.Z * s > 11) o += txt(x0 + fw / 2, yb - L.Z * s / 2 + 3.5, 'Zócalo ' + L.Z, 10);
         yb -= L.Z * s;
       }
-      for (var i = 0; i < L.C; i++) {
-        var top = yb - (G + L.HC) * s;
-        o += '<rect class="dg-door" x="' + r1(x0) + '" y="' + r1(top) + '" width="' + r1(fw) + '" height="' + r1(L.HC * s) + '"/>';
+      for (var i = 0; i < L.frentes.length; i++) {
+        var fh = L.frentes[i], top = yb - (G + fh) * s;
+        o += '<rect class="dg-door" x="' + r1(x0) + '" y="' + r1(top) + '" width="' + r1(fw) + '" height="' + r1(fh * s) + '"/>';
         o += '<rect class="dg-handle" x="' + r1(x0 + fw / 2 - 9) + '" y="' + r1(top + 3) + '" width="18" height="3" rx="1.5"/>';
-        if (L.HC * s > 12) o += txt(x0 + fw / 2, top + L.HC * s / 2 + 6, 'Cajón ' + (A - 3) + ' × ' + L.HC, 10);
+        if (fh * s > 12) o += txt(x0 + fw / 2, top + fh * s / 2 + 6, 'Cajón ' + (A - 3) + ' × ' + fh, 10);
         yb = top;
       }
       if (L.P > 0 && L.altoP > 0) {
@@ -180,9 +199,9 @@
     var L = layout(tipo, d);
     if (!L || !(L.A > 0 && L.H > 0 && L.F > 0)) return '';
     var cu = (col && col.cuerpo) || '#f1f0ec', fr = (col && col.frente) || '#c9a06b', ln = '#2a2a2a';
-    var A = L.A, H = L.H, F = L.F, VW = 380, VH = 300, m = 14, gp = 26;
-    var s = Math.min((VW - 2 * m - gp) / (A + F), (VH - 2 * m) / H);
-    var x0 = (VW - (A + F) * s - gp) / 2, y1 = VH - m, y0 = y1 - H * s, fw = A * s, t = Math.max(3, E * s);
+    var A = L.A, H = L.H, F = L.F, VW = 380, VH = 300, m = 14, gp = 26, rue = L.def.movil ? 12 : 0;
+    var s = Math.min((VW - 2 * m - gp) / (A + F), (VH - 2 * m - rue) / H);
+    var x0 = (VW - (A + F) * s - gp) / 2, y1 = VH - m - rue, y0 = y1 - H * s, fw = A * s, t = Math.max(3, E * s);
     function rc(x, y, w, h, f, ex) { return '<rect x="' + r1(x) + '" y="' + r1(y) + '" width="' + r1(w) + '" height="' + r1(h) + '" fill="' + f + '" stroke="' + ln + '" stroke-width="1.1"' + (ex || '') + '/>'; }
     function jal(x, y, w, h) { return '<rect x="' + r1(x) + '" y="' + r1(y) + '" width="' + r1(w) + '" height="' + r1(h) + '" rx="1.5" fill="#d8d8d8" stroke="' + ln + '" stroke-width="0.6"/>'; }
     var o = '';
@@ -190,9 +209,9 @@
       o += rc(x0, y0, fw, H * s, cu);
       var yb = y1;
       if (L.Z > 0) { o += rc(x0 + t, yb - L.Z * s, fw - 2 * t, L.Z * s, cu); yb -= L.Z * s; }
-      for (var i = 0; i < L.C; i++) {
-        var top = yb - (G + L.HC) * s;
-        o += rc(x0, top, fw, L.HC * s, fr) + jal(x0 + fw / 2 - 10, top + 4, 20, 3);
+      for (var i = 0; i < L.frentes.length; i++) {
+        var top = yb - (G + L.frentes[i]) * s;
+        o += rc(x0, top, fw, L.frentes[i] * s, fr) + jal(x0 + fw / 2 - 10, top + 4, 20, 3);
         yb = top;
       }
       if (L.P > 0 && L.altoP > 0) {
@@ -202,7 +221,7 @@
           o += rc(dx, dTop, dw, L.altoP * s, fr);
           o += jal((k % 2 === 0) ? dx + dw - 7 : dx + 4, dTop + L.altoP * s / 2 - 10, 3, 20);
         }
-      } else if (L.P === 0) {
+      } else if (L.P === 0 && L.frentes.length === 0) {
         o += '<text x="' + r1(x0 + fw / 2) + '" y="' + r1(y0 + H * s / 2) + '" font-size="11" text-anchor="middle" fill="#555">Sin puertas</text>';
       }
     } else {
@@ -210,6 +229,9 @@
       o += rc(x0 + t * 0.2, y0 + t, t, H * s - t, cu);
       o += rc(x0 + fw - t * 1.2, y0 + t, t, H * s - t, cu);
       o += rc(x0 + t * 1.2, y0 + t, fw - t * 2.4, (tipo === 'mesa' ? 100 : 200) * s, fr);
+    }
+    if (rue) {
+      [x0 + 8, x0 + fw - 8].forEach(function (cx) { o += '<circle cx="' + r1(cx) + '" cy="' + r1(y1 + 6) + '" r="5" fill="#444" stroke="' + ln + '"/>'; });
     }
     var xs = x0 + fw + gp, sw = F * s;
     if (L.def.cuerpo) { o += rc(xs, y0, sw, H * s, cu); if (L.Z > 0) o += rc(xs, y1 - L.Z * s, sw, L.Z * s, cu); }

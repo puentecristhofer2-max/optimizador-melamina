@@ -145,3 +145,7 @@ Cada enlace lleva un código largo imposible de adivinar. Nadie puede ver la lis
 
 ## Probador de colores (nuevo)
 Dentro de "Plantilla" del editor: se dibuja el mueble (frente y lado) y se eligen colores del cuerpo y de las puertas/cajones (12 colores + selector libre). "Compartir imagen" genera un PNG con el nombre del mueble y los colores (se comparte por WhatsApp o se descarga). No guarda nada en la base de datos. El probador con fotos quedó oculto del menú (el código sigue en extras.js y probador.sql, ruta `#/probadores`).
+
+## Cajonera móvil y accesorios
+- Nueva plantilla "Cajonera móvil" (400 × 630 × 450 mm por defecto): sin zócalo, con listones, cajones chicos + un cajón grande (alto del frente configurable). Los frentes chicos se reparten solos el alto que sobra. Suma 4 garruchas, 1 chapa y una corredera y jalador por cajón.
+- Nuevos accesorios "Garruchas" y "Chapas" (en el editor, en Mis precios y en la propuesta/hoja de corte). Precios por defecto: S/ 6 y S/ 12, editables.

@@ -54,6 +54,8 @@
     if (n(hw.bisagra) > 0) her.push(n(hw.bisagra) + ' bisagras');
     if (n(hw.corredera) > 0) her.push(n(hw.corredera) + ' pares de correderas');
     if (n(hw.jalador) > 0) her.push(n(hw.jalador) + ' jaladores');
+    if (n(hw.garrucha) > 0) her.push(n(hw.garrucha) + ' garruchas');
+    if (n(hw.chapa) > 0) her.push(n(hw.chapa) + (n(hw.chapa) === 1 ? ' chapa' : ' chapas'));
     if (her.length) out.push('Herrajes: ' + her.join(', '));
     if (n(hw.led) > 0) out.push('Iluminación LED: ' + n(hw.led) + ' m de tira' + (n(hw.fuente) > 0 ? ' con fuente' : ''));
     if (n(hw.acrilico) > 0) out.push('Detalles en acrílico: ' + n(hw.acrilico) + ' m²');
@@ -196,6 +198,10 @@
       if (n(hw.bisagra) > 0) her.push(n(hw.bisagra) + ' bisagras');
       if (n(hw.corredera) > 0) her.push(n(hw.corredera) + ' pares de correderas');
       if (n(hw.jalador) > 0) her.push(n(hw.jalador) + ' jaladores');
+      if (n(hw.garrucha) > 0) her.push(n(hw.garrucha) + ' garruchas');
+      if (n(hw.chapa) > 0) her.push(n(hw.chapa) + (n(hw.chapa) === 1 ? ' chapa' : ' chapas'));
+    if (n(hw.garrucha) > 0) her.push(n(hw.garrucha) + ' garruchas');
+    if (n(hw.chapa) > 0) her.push(n(hw.chapa) + (n(hw.chapa) === 1 ? ' chapa' : ' chapas'));
       if (n(hw.led) > 0) her.push(n(hw.led) + ' m de tira LED');
       if (n(hw.fuente) > 0) her.push(n(hw.fuente) + ' fuentes LED');
       if (n(hw.acrilico) > 0) her.push(n(hw.acrilico) + ' m² de acrílico');

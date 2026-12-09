@@ -257,6 +257,7 @@
   }
   var HW = [
     ['bisagra', 'Bisagras (unid.)'], ['corredera', 'Correderas (pares)'], ['jalador', 'Jaladores (unid.)'],
+    ['garrucha', 'Garruchas (unid.)'], ['chapa', 'Chapas (unid.)'],
     ['led', 'Tira LED (metros)'], ['fuente', 'Fuentes LED (unid.)'], ['acrilico', 'Acrílico (m²)']
   ];
 
@@ -311,7 +312,8 @@
         '<div data-solo="puertas"><label for="pl-r">Repisas</label><input type="number" inputmode="numeric" min="0" id="pl-r" value="3"></div>' +
         '<div data-solo="zocalo"><label for="pl-z">Zócalo: alto (mm)</label><input type="number" inputmode="decimal" min="0" id="pl-z" value="100"></div>' +
         '<div data-solo="cajones"><label for="pl-c">Cajones</label><input type="number" inputmode="numeric" min="0" id="pl-c" value="0"></div>' +
-        '<div data-solo="cajones"><label for="pl-hc">Alto del frente de cajón (mm)</label><input type="number" inputmode="decimal" min="0" id="pl-hc" value="180"></div></div>' +
+        '<div data-solo="altoc"><label for="pl-hc">Alto del frente de cajón (mm)</label><input type="number" inputmode="decimal" min="0" id="pl-hc" value="180"></div>' +
+        '<div data-solo="grande"><label for="pl-gr">Cajón grande: alto del frente (mm)</label><input type="number" inputmode="decimal" min="0" id="pl-gr" value="0"></div></div>' +
         '<div class="row2"><div><label for="pl-cuerpo">Melamina del cuerpo</label><select id="pl-cuerpo">' + opcionesMel(S.prices.melaminas, '') + '</select></div>' +
         '<div data-solo="puertas cajones"><label for="pl-puerta">Melamina de puertas y frentes</label><select id="pl-puerta"><option value="">Igual que el cuerpo</option>' + opcionesMel(S.prices.melaminas, '') + '</select></div></div>' +
         '<div class="row2" data-solo="fondo"><div><label for="pl-fondo">Fondo del mueble (atrás)</label><select id="pl-fondo"><option value="">Sin fondo</option>' + opcionesMel(S.prices.melaminas, (S.prices.melaminas.filter(function (m) { return /hardboard|fibro|mdf|delgad/i.test(m.n); })[0] || {}).id) + '</select></div><div></div></div>' +
@@ -448,7 +450,7 @@
       var Pl = window.Plantillas, plTipo = 'closet';
       function plLeer() {
         return { a: $('#pl-a').value, h: $('#pl-h').value, f: $('#pl-f').value, p: $('#pl-p').value, r: $('#pl-r').value, z: $('#pl-z').value,
-          c: $('#pl-c').value, hc: $('#pl-hc').value, fondo: $('#pl-fondo').value, cuerpo: $('#pl-cuerpo').value, puerta: $('#pl-puerta').value };
+          c: $('#pl-c').value, hc: $('#pl-hc').value, gr: $('#pl-gr').value, fondo: $('#pl-fondo').value, cuerpo: $('#pl-cuerpo').value, puerta: $('#pl-puerta').value };
       }
       var plC = { cuerpo: Pl.COLORES[0], frente: Pl.COLORES[7] };
       function plColor() {
@@ -483,6 +485,7 @@
         root.querySelectorAll('#plantilla [data-solo]').forEach(function (el) {
           el.hidden = !el.dataset.solo.split(' ').some(function (k) { return def[k]; });
         });
+        var lc = root.querySelector('label[for="pl-c"]'); if (lc) lc.textContent = def.grande ? 'Cajones chicos' : 'Cajones';
         $('#pl-dib').innerHTML = Pl.dibujo(plTipo, plLeer());
         plColor();
         var L = Pl.layout(plTipo, plLeer()), av = $('#pl-av');
@@ -491,7 +494,7 @@
       function plRelleno() {
         var def = Pl.PLANTILLAS[plTipo];
         $('#pl-a').value = def.a; $('#pl-h').value = def.h; $('#pl-f').value = def.f; $('#pl-p').value = def.p; $('#pl-r').value = def.r;
-        $('#pl-z').value = def.z; $('#pl-c').value = def.c; $('#pl-hc').value = def.hc;
+        $('#pl-z').value = def.z; $('#pl-c').value = def.c; $('#pl-hc').value = def.hc; $('#pl-gr').value = def.gr || 0;
         root.querySelectorAll('#pl-tipos button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.tipo === plTipo)); });
         plActualizar();
       }
@@ -532,8 +535,7 @@
         var res = Pl.generar(plTipo, plLeer());
         if (!res || !res.pieces.length) return setMsg(msg, 'Revisa las medidas: ancho, alto y fondo deben ser mayores que cero.', 'err');
         q.data.pieces = res.pieces;
-        q.data.hw.bisagra = res.hw.bisagra; q.data.hw.jalador = res.hw.jalador; q.data.hw.corredera = res.hw.corredera;
-        $('#hw-bisagra').value = res.hw.bisagra; $('#hw-jalador').value = res.hw.jalador; $('#hw-corredera').value = res.hw.corredera;
+        ['bisagra', 'jalador', 'corredera', 'garrucha', 'chapa'].forEach(function (k) { q.data.hw[k] = res.hw[k] || 0; $('#hw-' + k).value = res.hw[k] || 0; });
         if (!q.furniture.trim()) { q.furniture = res.nombre; $('#mue').value = res.nombre; }
         pintarPiezas(); recalc();
         setMsg(msg, res.avisos.length ? 'Piezas armadas, pero revisa el aviso del esquema.' : 'Listo. Revisa y ajusta las medidas si hace falta.', res.avisos.length ? 'err' : 'ok');
@@ -602,6 +604,7 @@
   // ---------- pantalla: mis precios ----------
   var EXTRAS = [
     ['bisagra', 'Bisagra', 'S/ cada una'], ['corredera', 'Corredera', 'S/ por par'], ['jalador', 'Jalador', 'S/ cada uno'],
+    ['garrucha', 'Garrucha', 'S/ cada una'], ['chapa', 'Chapa', 'S/ cada una'],
     ['led', 'Tira LED', 'S/ por metro'], ['fuente', 'Fuente LED', 'S/ cada una'], ['acrilico', 'Acrílico', 'S/ por m²']
   ];
   var TALLER = [

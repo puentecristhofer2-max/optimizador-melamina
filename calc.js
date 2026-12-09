@@ -8,7 +8,7 @@
    o 'servicio' (solo corte y canteado: canteo por metro, cada lado se cuenta completo al metro; sin planchas ni tapacanto). */
 (function (root) {
   var DEFAULT_PRICES = {
-    bisagra: 3.5, corredera: 28, jalador: 7, led: 15, fuente: 35, acrilico: 180
+    bisagra: 3.5, corredera: 28, jalador: 7, garrucha: 6, chapa: 12, led: 15, fuente: 35, acrilico: 180
   };
   // Lista de melaminas del taller. 'veta' = tiene vetas: sus piezas nunca se giran.
   // Los ids 'u' y 'v' son los de las cotizaciones antiguas (uniforme y con vetas).
@@ -22,7 +22,7 @@
     mo_modo: 'porc', mo: 50, mo_m2: 120, mo_dia: 100, mo_canteo: 2.5, mo_corte: 0, canteo_red: '1',
     adelanto: 50, validez: 15
   };
-  var DEFAULT_HW = { bisagra: 0, corredera: 0, jalador: 0, led: 0, fuente: 0, acrilico: 0 };
+  var DEFAULT_HW = { bisagra: 0, corredera: 0, jalador: 0, garrucha: 0, chapa: 0, led: 0, fuente: 0, acrilico: 0 };
   var KERF = 4; // mm de corte entre piezas
 
   function num(v) {
@@ -175,6 +175,8 @@
     if (num(H.bisagra) > 0) items.push(['Bisagras · ' + H.bisagra, num(H.bisagra) * num(P.bisagra)]);
     if (num(H.corredera) > 0) items.push(['Correderas · ' + H.corredera + ' pares', num(H.corredera) * num(P.corredera)]);
     if (num(H.jalador) > 0) items.push(['Jaladores · ' + H.jalador, num(H.jalador) * num(P.jalador)]);
+    if (num(H.garrucha) > 0) items.push(['Garruchas · ' + H.garrucha, num(H.garrucha) * num(P.garrucha)]);
+    if (num(H.chapa) > 0) items.push(['Chapas · ' + H.chapa, num(H.chapa) * num(P.chapa)]);
     if (num(H.led) > 0) items.push(['Tira LED · ' + H.led + ' m', num(H.led) * num(P.led)]);
     if (num(H.fuente) > 0) items.push(['Fuentes LED · ' + H.fuente, num(H.fuente) * num(P.fuente)]);
     if (num(H.acrilico) > 0) items.push(['Acrílico · ' + H.acrilico + ' m²', num(H.acrilico) * num(P.acrilico)]);
