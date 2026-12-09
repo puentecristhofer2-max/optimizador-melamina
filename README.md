@@ -137,3 +137,8 @@ Las reglas están en la base de datos (`schema.sql`), no solo en la pantalla:
 ### Privacidad del probador
 
 Cada enlace lleva un código largo imposible de adivinar. Nadie puede ver la lista de probadores de otros talleres: la base de datos solo entrega un probador a quien conoce su código. Quien tenga el enlace puede verlo, así que compártelo solo con tus clientes.
+
+## Términos, ayuda y avisos
+- Página pública `#/terminos` (términos de uso y privacidad, 8 secciones); enlazada en el pie de la pantalla de entrada y de la app. El texto es una base: conviene que lo revise un abogado antes de lanzar a más gente.
+- Pie con botón de ayuda por WhatsApp (`WHATSAPP_SOPORTE` en config.js, con mensaje prellenado).
+- Avisos: durante la prueba muestra los días restantes; con suscripción pagada avisa cuando faltan 5 días o menos para vencer.

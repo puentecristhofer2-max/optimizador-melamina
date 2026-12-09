@@ -229,3 +229,10 @@ canvas.pr-prev{width:auto}
 .dg .dg-med { fill: var(--accent); font-weight: 600; }
 .dg .dg-leyenda { fill: var(--muted); }
 .pl-av { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); font-size: 0.85rem; }
+
+/* pie y términos */
+.pie { margin: 28px 0 0; text-align: center; font-size: 0.82rem; color: var(--muted); }
+.pie a { color: var(--accent); }
+.legal h2 { margin-top: 18px; }
+.legal p, .legal li { max-width: 68ch; }
+.legal ul { padding-left: 20px; }

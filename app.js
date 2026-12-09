@@ -99,6 +99,12 @@
   }
   function go(path) { location.hash = '#/' + path; }
 
+  // Pie con ayuda por WhatsApp y enlace a términos
+  function pie() {
+    var texto = 'Hola, necesito ayuda con el ' + C.NOMBRE_APP + (S.session && S.session.user ? '. Mi correo es ' + S.session.user.email : '') + '.';
+    return '<footer class="pie noprint">¿Dudas o problemas? <a href="https://wa.me/' + encodeURIComponent(C.WHATSAPP_SOPORTE) + '?text=' + encodeURIComponent(texto) + '" target="_blank" rel="noopener">Escríbenos por WhatsApp</a> · <a href="#/terminos">Términos y privacidad</a></footer>';
+  }
+
   function shell(active, inner) {
     var links = [['cotizaciones', 'Cotizaciones'], ['nueva', 'Nueva'], ['probadores', 'Probador'], ['precios', 'Mis precios'], ['cuenta', 'Mi cuenta']];
     var nav = links.map(function (l) {
@@ -108,9 +114,36 @@
     if (S.profile && !cuentaActiva()) {
       banner = '<div class="banner warn">Tu prueba gratis terminó. Puedes ver lo que ya guardaste, pero para crear cotizaciones nuevas activa tu cuenta en <a href="#/cuenta">Mi cuenta</a>.</div>';
     } else if (S.profile && !S.profile.paid_until) {
-      banner = '<div class="banner">Prueba gratis: te quedan ' + diasRestantes() + ' días.</div>';
+      var d = diasRestantes();
+      banner = '<div class="banner">Prueba gratis: te ' + (d === 1 ? 'queda 1 día' : 'quedan ' + d + ' días') + '. Para seguir después, mira cómo pagar en <a href="#/cuenta">Mi cuenta</a>.</div>';
+    } else if (S.profile && S.profile.paid_until) {
+      var dp = Math.ceil((new Date(S.profile.paid_until).getTime() - Date.now()) / 86400000);
+      if (dp <= 5) banner = '<div class="banner warn">Tu suscripción vence ' + (dp <= 1 ? 'hoy o mañana' : 'en ' + dp + ' días') + '. Para renovar, mira <a href="#/cuenta">Mi cuenta</a>.</div>';
     }
-    root.innerHTML = '<header class="top"><span class="brand">' + esc(C.NOMBRE_APP) + '</span><nav class="nav" aria-label="Principal">' + nav + '</nav></header>' + banner + inner;
+    root.innerHTML = '<header class="top"><span class="brand">' + esc(C.NOMBRE_APP) + '</span><nav class="nav" aria-label="Principal">' + nav + '</nav></header>' + banner + inner + pie();
+  }
+
+  // ---------- términos y privacidad (pública) ----------
+  function vistaTerminos() {
+    var wa = 'https://wa.me/' + encodeURIComponent(C.WHATSAPP_SOPORTE);
+    root.innerHTML = '<article class="card legal"><h1>Términos de uso y privacidad</h1>' +
+      '<p class="note" style="margin-top:4px">' + esc(C.NOMBRE_APP) + ' · Texto base, última actualización: diciembre de 2026.</p>' +
+      '<h2>1. Qué es este servicio</h2><p>' + esc(C.NOMBRE_APP) + ' es una herramienta para que talleres de melamina y carpintería calculen cotizaciones a partir de medidas y precios que el propio taller escribe. Lo ofrece Cristhofer Puente Legonia.</p>' +
+      '<p>Los cálculos (planchas, cantos, esquema de corte, totales) son estimados. El taller es responsable de revisar medidas, precios y resultados antes de entregar una cotización o cortar material. No nos hacemos responsables por errores de medidas o precios, ni por pérdidas de material o trabajo derivadas del uso de los cálculos.</p>' +
+      '<h2>2. Cuenta, prueba y pago</h2><p>Cada cuenta es para un taller. Incluye 14 días de prueba gratis. Después, el servicio cuesta ' + esc(C.PRECIO_MENSUAL) + ' por mes, que se paga por Yape o transferencia y se activa a mano; no hay cobro automático ni renovación sin tu pago. Cuando la cuenta vence, no se pueden ver ni crear cotizaciones hasta renovar. Tus datos no se borran por vencer. Si quieres que los borremos, nos lo pides.</p>' +
+      '<p>Podemos cambiar el precio o las funciones, avisando con anticipación a quienes tengan una suscripción activa.</p>' +
+      '<h2>3. Uso de la cuenta</h2><p>Tu cuenta es personal para tu taller: no la compartas con otros talleres. Eres responsable de lo que se haga con tu correo y tu contraseña. No uses el servicio para fines ilegales ni para intentar entrar a datos de otros usuarios.</p>' +
+      '<h2>4. Qué datos guardamos</h2><ul><li>Tu correo y tu contraseña. La contraseña la guarda cifrada el proveedor de acceso; nosotros no la vemos.</li>' +
+      '<li>Tus precios y ajustes, el nombre, teléfono, logo y condiciones de tu taller.</li>' +
+      '<li>Tus cotizaciones: nombre del cliente, mueble, medidas, piezas y totales.</li>' +
+      '<li>Las imágenes, colores y datos que subas al probador de colores.</li></ul>' +
+      '<h2>5. Para qué y quién los ve</h2><p>Los usamos para que la app funcione, darte soporte y confirmar tus pagos. No vendemos tus datos ni los compartimos con publicidad. Solo tú los ves con tu cuenta. El administrador puede acceder a la base de datos para dar soporte o resolver fallas.</p>' +
+      '<p>Usamos proveedores externos: Supabase (cuentas y base de datos) y Vercel (publicación de la página). Tus datos pueden almacenarse en servidores fuera del Perú.</p>' +
+      '<h2>6. Enlaces del probador de colores</h2><p>Cada probador tiene un enlace largo. Cualquier persona que tenga ese enlace puede ver la imagen, el logo, los colores y el WhatsApp que pusiste. Compártelo solo con tus clientes.</p>' +
+      '<h2>7. Datos de tus clientes</h2><p>Si guardas nombres de tus clientes, asegúrate de tener su permiso para hacerlo. Tú decides qué escribes en cada cotización.</p>' +
+      '<h2>8. Tus derechos</h2><p>Puedes pedir ver, corregir o borrar tus datos, o cerrar tu cuenta, escribiéndonos por <a href="' + wa + '" target="_blank" rel="noopener">WhatsApp</a>.</p>' +
+      '<div class="actions"><button type="button" class="primary" id="t-volver">Volver</button></div></article>';
+    $('#t-volver').addEventListener('click', function () { location.hash = S.session ? '#/cotizaciones' : ''; if (!S.session) pintar(); });
   }
 
   // ---------- pantalla: entrar ----------
@@ -123,7 +156,8 @@
       '<div><label for="pw">Contraseña</label><input type="password" id="pw" autocomplete="current-password" required minlength="6"></div>' +
       '<div class="actions" style="margin:0"><button type="submit" class="primary" id="b-in">Entrar</button><button type="button" id="b-up">Crear cuenta</button></div>' +
       '<div class="msg" id="m-auth" aria-live="polite"></div></form>' +
-      '<button type="button" class="link" id="b-reset">Olvidé mi contraseña</button></div>';
+      '<button type="button" class="link" id="b-reset">Olvidé mi contraseña</button>' +
+      '<p class="note" style="margin:0">Al crear tu cuenta aceptas los <a href="#/terminos">términos de uso y la política de privacidad</a>.</p></div>' + pie();
     var msg = $('#m-auth');
     function datos() { return { email: $('#em').value.trim(), password: $('#pw').value }; }
     $('#f-auth').addEventListener('submit', function (e) {
@@ -641,7 +675,7 @@
       '<p class="hint" style="margin:0">Tus cotizaciones y precios siguen guardados. Se activan de nuevo apenas confirmemos tu pago.</p>' +
       '<div class="actions" style="margin:0"><a class="btn primary" href="' + wa + '" target="_blank" rel="noopener">Avisar mi pago por WhatsApp</a>' +
       '<button type="button" id="revisar">Ya me activaron: revisar</button><button type="button" id="salir">Cerrar sesión</button></div>' +
-      '<div class="msg" id="v-msg" aria-live="polite"></div></div>';
+      '<div class="msg" id="v-msg" aria-live="polite"></div></div>' + pie();
     $('#salir').addEventListener('click', function () { sb.auth.signOut(); });
     $('#revisar').addEventListener('click', function () {
       setMsg($('#v-msg'), 'Revisando…');
@@ -677,6 +711,7 @@
     if (!sb) { root.innerHTML = '<div class="card narrow"><h1>Falta configurar</h1><p>Abre <code>config.js</code> y escribe la dirección y la clave de tu proyecto de Supabase.</p></div>'; return; }
     var r0 = ruta();
     if (r0.name === 'ver') return window.Extras.vistaVer(r0.id);
+    if (r0.name === 'terminos') return vistaTerminos();
     if (!S.session) return vistaEntrar();
     if (S.profile && !cuentaActiva()) return vistaVencida();
     var r = ruta();
@@ -700,7 +735,7 @@
     S: S, sb: sb, root: root, esc: esc, money: money, num: num, $: $, setMsg: setMsg, go: go,
     errText: errText, cuentaActiva: cuentaActiva, shell: shell
   };
-  window.addEventListener('hashchange', function () { if (S.session || ruta().name === 'ver') pintar(); });
+  window.addEventListener('hashchange', function () { var n = ruta().name; if (S.session || n === 'ver' || n === 'terminos' || (n === '' && !S.session)) pintar(); });
   if (!sb) return pintar();
   sb.auth.getSession().then(function (r) { entrar(r.data.session); });
   sb.auth.onAuthStateChange(function (ev, session) {
