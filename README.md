@@ -142,3 +142,6 @@ Cada enlace lleva un código largo imposible de adivinar. Nadie puede ver la lis
 - Página pública `#/terminos` (términos de uso y privacidad, 8 secciones); enlazada en el pie de la pantalla de entrada y de la app. El texto es una base: conviene que lo revise un abogado antes de lanzar a más gente.
 - Pie con botón de ayuda por WhatsApp (`WHATSAPP_SOPORTE` en config.js, con mensaje prellenado).
 - Avisos: durante la prueba muestra los días restantes; con suscripción pagada avisa cuando faltan 5 días o menos para vencer.
+
+## Probador de colores (nuevo)
+Dentro de "Plantilla" del editor: se dibuja el mueble (frente y lado) y se eligen colores del cuerpo y de las puertas/cajones (12 colores + selector libre). "Compartir imagen" genera un PNG con el nombre del mueble y los colores (se comparte por WhatsApp o se descarga). No guarda nada en la base de datos. El probador con fotos quedó oculto del menú (el código sigue en extras.js y probador.sql, ruta `#/probadores`).

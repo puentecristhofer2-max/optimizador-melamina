@@ -106,7 +106,7 @@
   }
 
   function shell(active, inner) {
-    var links = [['cotizaciones', 'Cotizaciones'], ['nueva', 'Nueva'], ['probadores', 'Probador'], ['precios', 'Mis precios'], ['cuenta', 'Mi cuenta']];
+    var links = [['cotizaciones', 'Cotizaciones'], ['nueva', 'Nueva'], ['precios', 'Mis precios'], ['cuenta', 'Mi cuenta']];
     var nav = links.map(function (l) {
       return '<a href="#/' + l[0] + '"' + (active === l[0] ? ' aria-current="page"' : '') + '>' + l[1] + '</a>';
     }).join('');
@@ -136,10 +136,10 @@
       '<h2>4. Qué datos guardamos</h2><ul><li>Tu correo y tu contraseña. La contraseña la guarda cifrada el proveedor de acceso; nosotros no la vemos.</li>' +
       '<li>Tus precios y ajustes, el nombre, teléfono, logo y condiciones de tu taller.</li>' +
       '<li>Tus cotizaciones: nombre del cliente, mueble, medidas, piezas y totales.</li>' +
-      '<li>Las imágenes, colores y datos que subas al probador de colores.</li></ul>' +
+      '</ul>' +
       '<h2>5. Para qué y quién los ve</h2><p>Los usamos para que la app funcione, darte soporte y confirmar tus pagos. No vendemos tus datos ni los compartimos con publicidad. Solo tú los ves con tu cuenta. El administrador puede acceder a la base de datos para dar soporte o resolver fallas.</p>' +
       '<p>Usamos proveedores externos: Supabase (cuentas y base de datos) y Vercel (publicación de la página). Tus datos pueden almacenarse en servidores fuera del Perú.</p>' +
-      '<h2>6. Enlaces del probador de colores</h2><p>Cada probador tiene un enlace largo. Cualquier persona que tenga ese enlace puede ver la imagen, el logo, los colores y el WhatsApp que pusiste. Compártelo solo con tus clientes.</p>' +
+      '<h2>6. Imágenes que compartes</h2><p>Los colores que pruebas sobre una plantilla no se guardan en nuestros servidores. La imagen que compartes se genera en tu teléfono y la envías tú a quien quieras.</p>' +
       '<h2>7. Datos de tus clientes</h2><p>Si guardas nombres de tus clientes, asegúrate de tener su permiso para hacerlo. Tú decides qué escribes en cada cotización.</p>' +
       '<h2>8. Tus derechos</h2><p>Puedes pedir ver, corregir o borrar tus datos, o cerrar tu cuenta, escribiéndonos por <a href="' + wa + '" target="_blank" rel="noopener">WhatsApp</a>.</p>' +
       '<div class="actions"><button type="button" class="primary" id="t-volver">Volver</button></div></article>';
@@ -297,6 +297,12 @@
         '<div class="pl-tipos" id="pl-tipos">' +
         Object.keys(window.Plantillas.PLANTILLAS).map(function (k) { return '<button type="button" data-tipo="' + k + '" aria-pressed="' + (k === 'closet') + '">' + window.Plantillas.PLANTILLAS[k].nombre + '</button>'; }).join('') + '</div>' +
         '<div id="pl-dib" class="pl-dib"></div><p class="pl-av" id="pl-av" hidden></p>' +
+        '<div class="pl-col"><h3>Probar colores</h3><div id="pl-vista" class="pl-dib"></div>' +
+        '<label>Cuerpo del mueble</label><div class="pl-sw" id="sw-cuerpo"></div>' +
+        '<label>Puertas y cajones</label><div class="pl-sw" id="sw-frente"></div>' +
+        '<p class="hint" id="pl-colnom" style="margin:0"></p>' +
+        '<div class="row2"><button type="button" id="pl-img" class="primary">Compartir imagen</button></div>' +
+        '<p class="hint" style="margin:0">Colores referenciales: pueden variar según el fabricante y la pantalla.</p></div>' +
         '<div class="fields">' +
         '<div><label for="pl-a">Ancho (A) mm</label><input type="number" inputmode="decimal" min="0" id="pl-a" value="1200"></div>' +
         '<div><label for="pl-h">Alto (H) mm</label><input type="number" inputmode="decimal" min="0" id="pl-h" value="2000"></div>' +
@@ -444,12 +450,41 @@
         return { a: $('#pl-a').value, h: $('#pl-h').value, f: $('#pl-f').value, p: $('#pl-p').value, r: $('#pl-r').value, z: $('#pl-z').value,
           c: $('#pl-c').value, hc: $('#pl-hc').value, fondo: $('#pl-fondo').value, cuerpo: $('#pl-cuerpo').value, puerta: $('#pl-puerta').value };
       }
+      var plC = { cuerpo: Pl.COLORES[0], frente: Pl.COLORES[7] };
+      function plColor() {
+        $('#pl-vista').innerHTML = Pl.dibujoColor(plTipo, plLeer(), { cuerpo: plC.cuerpo.h, frente: plC.frente.h });
+        ['cuerpo', 'frente'].forEach(function (k) {
+          $('#sw-' + k).innerHTML = Pl.COLORES.map(function (c, i) {
+            return '<button type="button" data-k="' + k + '" data-i="' + i + '" title="' + c.n + '" aria-label="' + c.n + '" aria-pressed="' + (plC[k].h === c.h) + '" style="background:' + c.h + '"></button>';
+          }).join('') + '<input type="color" data-k="' + k + '" value="' + plC[k].h + '" aria-label="Otro color">';
+        });
+        $('#pl-colnom').textContent = 'Cuerpo: ' + plC.cuerpo.n + ' · Puertas y cajones: ' + plC.frente.n;
+      }
+      function plPng() {
+        var svg = Pl.dibujoColor(plTipo, plLeer(), { cuerpo: plC.cuerpo.h, frente: plC.frente.h });
+        var cv = document.createElement('canvas'); cv.width = 960; cv.height = 1180;
+        var g = cv.getContext('2d'); g.fillStyle = '#ffffff'; g.fillRect(0, 0, cv.width, cv.height);
+        var img = new Image();
+        return new Promise(function (res, rej) {
+          img.onload = function () {
+            g.drawImage(img, 0, 100, 960, 900);
+            g.fillStyle = '#222'; g.textAlign = 'center';
+            g.font = 'bold 40px sans-serif'; g.fillText(($('#mue').value || Pl.PLANTILLAS[plTipo].nombre), 480, 64);
+            g.font = '30px sans-serif'; g.fillText('Cuerpo: ' + plC.cuerpo.n + '  ·  Puertas y cajones: ' + plC.frente.n, 480, 1050);
+            g.fillStyle = '#777'; g.font = '24px sans-serif'; g.fillText('Colores referenciales', 480, 1120);
+            cv.toBlob(function (b) { b ? res(b) : rej(new Error('png')); }, 'image/png');
+          };
+          img.onerror = rej;
+          img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        });
+      }
       function plActualizar() {
         var def = Pl.PLANTILLAS[plTipo];
         root.querySelectorAll('#plantilla [data-solo]').forEach(function (el) {
           el.hidden = !el.dataset.solo.split(' ').some(function (k) { return def[k]; });
         });
         $('#pl-dib').innerHTML = Pl.dibujo(plTipo, plLeer());
+        plColor();
         var L = Pl.layout(plTipo, plLeer()), av = $('#pl-av');
         av.hidden = !(L && L.avisos.length); av.textContent = L ? L.avisos.join(' ') : '';
       }
@@ -463,6 +498,24 @@
       $('#pl-tipos').addEventListener('click', function (e) {
         var b = e.target.closest('button'); if (!b) return;
         plTipo = b.dataset.tipo; plRelleno();
+      });
+      $('#plantilla').addEventListener('click', function (e) {
+        var b = e.target.closest('.pl-sw button'); if (!b) return;
+        plC[b.dataset.k] = Pl.COLORES[+b.dataset.i]; plColor();
+      });
+      $('#plantilla').addEventListener('input', function (e) {
+        var c = e.target.closest('.pl-sw input'); if (!c) return;
+        plC[c.dataset.k] = { n: 'Color a elección', h: c.value };
+        $('#pl-vista').innerHTML = Pl.dibujoColor(plTipo, plLeer(), { cuerpo: plC.cuerpo.h, frente: plC.frente.h });
+        $('#pl-colnom').textContent = 'Cuerpo: ' + plC.cuerpo.n + ' · Puertas y cajones: ' + plC.frente.n;
+      });
+      $('#pl-img').addEventListener('click', function () {
+        plPng().then(function (b) {
+          var f = new File([b], 'mueble-colores.png', { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [f] })) return navigator.share({ files: [f], title: 'Mueble en colores' }).catch(function (e) { if (e && e.name !== 'AbortError') throw e; });
+          var u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = 'mueble-colores.png'; document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+        }).catch(function () { setMsg($('#msg'), 'No se pudo crear la imagen.', 'err'); });
       });
       $('#plantilla').addEventListener('input', plActualizar);
       $('#plantilla').addEventListener('toggle', plActualizar);

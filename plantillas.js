@@ -87,7 +87,7 @@
   // ---- Esquema del mueble: vista de frente a la izquierda y vista de lado a la derecha, con las medidas ----
   function r1(x) { return Math.round(x * 10) / 10; }
   function txt(x, y, s, size, extra) {
-    return '<text x="' + r1(x) + '" y="' + r1(y) + '" font-size="' + size + '" text-anchor="middle" ' + (extra || '') + '>' + s + '</text>';
+    return '<text x="' + r1(x) + '" y="' + r1(y) + '" font-size="' + size + '" text-anchor="middle" ' + (extra || 'class="dg-in"') + '>' + s + '</text>';
   }
   function dibujo(tipo, d) {
     var L = layout(tipo, d);
@@ -170,7 +170,55 @@
     return '<svg class="dg" viewBox="0 0 ' + VW + ' ' + VH + '" role="img" aria-label="Esquema del mueble con su ancho, alto y fondo">' + o + '</svg>';
   }
 
-  var api = { PLANTILLAS: PLANTILLAS, generar: generar, dibujo: dibujo, layout: layout, ESPESOR: E };
+  var COLORES = [
+    { n: 'Blanco', h: '#f1f0ec' }, { n: 'Marfil', h: '#e6dcc5' }, { n: 'Gris humo', h: '#8d9096' }, { n: 'Grafito', h: '#4a4d52' },
+    { n: 'Negro', h: '#26272a' }, { n: 'Roble claro', h: '#c9a06b' }, { n: 'Cedro', h: '#a8643a' }, { n: 'Nogal', h: '#6b4a35' },
+    { n: 'Wengué', h: '#3b2a22' }, { n: 'Azul', h: '#2f4b73' }, { n: 'Verde', h: '#4d6b52' }, { n: 'Terracota', h: '#b45f46' }
+  ];
+  // Vista de frente limpia, con colores fijos (sirve para mostrar en pantalla y para exportar a imagen).
+  function dibujoColor(tipo, d, col) {
+    var L = layout(tipo, d);
+    if (!L || !(L.A > 0 && L.H > 0 && L.F > 0)) return '';
+    var cu = (col && col.cuerpo) || '#f1f0ec', fr = (col && col.frente) || '#c9a06b', ln = '#2a2a2a';
+    var A = L.A, H = L.H, F = L.F, VW = 380, VH = 300, m = 14, gp = 26;
+    var s = Math.min((VW - 2 * m - gp) / (A + F), (VH - 2 * m) / H);
+    var x0 = (VW - (A + F) * s - gp) / 2, y1 = VH - m, y0 = y1 - H * s, fw = A * s, t = Math.max(3, E * s);
+    function rc(x, y, w, h, f, ex) { return '<rect x="' + r1(x) + '" y="' + r1(y) + '" width="' + r1(w) + '" height="' + r1(h) + '" fill="' + f + '" stroke="' + ln + '" stroke-width="1.1"' + (ex || '') + '/>'; }
+    function jal(x, y, w, h) { return '<rect x="' + r1(x) + '" y="' + r1(y) + '" width="' + r1(w) + '" height="' + r1(h) + '" rx="1.5" fill="#d8d8d8" stroke="' + ln + '" stroke-width="0.6"/>'; }
+    var o = '';
+    if (L.def.cuerpo) {
+      o += rc(x0, y0, fw, H * s, cu);
+      var yb = y1;
+      if (L.Z > 0) { o += rc(x0 + t, yb - L.Z * s, fw - 2 * t, L.Z * s, cu); yb -= L.Z * s; }
+      for (var i = 0; i < L.C; i++) {
+        var top = yb - (G + L.HC) * s;
+        o += rc(x0, top, fw, L.HC * s, fr) + jal(x0 + fw / 2 - 10, top + 4, 20, 3);
+        yb = top;
+      }
+      if (L.P > 0 && L.altoP > 0) {
+        var dw = L.anchoP * s, paso = fw / L.P, dTop = y0 + G * s;
+        for (var k = 0; k < L.P; k++) {
+          var dx = x0 + k * paso + (paso - dw) / 2;
+          o += rc(dx, dTop, dw, L.altoP * s, fr);
+          o += jal((k % 2 === 0) ? dx + dw - 7 : dx + 4, dTop + L.altoP * s / 2 - 10, 3, 20);
+        }
+      } else if (L.P === 0) {
+        o += '<text x="' + r1(x0 + fw / 2) + '" y="' + r1(y0 + H * s / 2) + '" font-size="11" text-anchor="middle" fill="#555">Sin puertas</text>';
+      }
+    } else {
+      o += rc(x0, y0, fw, t, cu);
+      o += rc(x0 + t * 0.2, y0 + t, t, H * s - t, cu);
+      o += rc(x0 + fw - t * 1.2, y0 + t, t, H * s - t, cu);
+      o += rc(x0 + t * 1.2, y0 + t, fw - t * 2.4, (tipo === 'mesa' ? 100 : 200) * s, fr);
+    }
+    var xs = x0 + fw + gp, sw = F * s;
+    if (L.def.cuerpo) { o += rc(xs, y0, sw, H * s, cu); if (L.Z > 0) o += rc(xs, y1 - L.Z * s, sw, L.Z * s, cu); }
+    else { o += rc(xs, y0, sw, t, cu) + rc(xs + sw * 0.12, y0 + t, sw * 0.76, H * s - t, cu); }
+    o += '<text x="' + r1(x0 + fw / 2) + '" y="' + r1(y0 - 3) + '" font-size="9" text-anchor="middle" fill="#666">frente</text><text x="' + r1(xs + sw / 2) + '" y="' + r1(y0 - 3) + '" font-size="9" text-anchor="middle" fill="#666">lado</text>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" class="dg-color" viewBox="0 0 ' + VW + ' ' + VH + '" width="' + VW + '" height="' + VH + '" role="img" aria-label="Mueble con los colores elegidos">' + o + '</svg>';
+  }
+
+  var api = { PLANTILLAS: PLANTILLAS, COLORES: COLORES, generar: generar, dibujo: dibujo, dibujoColor: dibujoColor, layout: layout, ESPESOR: E };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Plantillas = api;
 })(typeof window !== 'undefined' ? window : this);

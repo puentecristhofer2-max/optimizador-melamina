@@ -236,3 +236,12 @@ canvas.pr-prev{width:auto}
 .legal h2 { margin-top: 18px; }
 .legal p, .legal li { max-width: 68ch; }
 .legal ul { padding-left: 20px; }
+
+.dg .dg-in { fill: var(--fg); stroke: var(--surface); stroke-width: 3; paint-order: stroke; }
+.pl-col { border-top: 1px solid var(--border, #ddd); padding-top: 12px; display: grid; gap: 8px; }
+.pl-col h3 { margin: 0; font-size: 1rem; }
+.pl-col .dg-color { max-width: 100%; height: auto; background: #fff; border-radius: 10px; }
+.pl-sw { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pl-sw button { width: 34px; height: 34px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid var(--border, #ccc); }
+.pl-sw button[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 2px; }
+.pl-sw input[type=color] { width: 38px; height: 34px; padding: 0; border: 0; background: none; }
