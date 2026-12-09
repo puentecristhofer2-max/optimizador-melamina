@@ -46,7 +46,7 @@
     return Math.max(0, Math.ceil((fin - Date.now()) / 86400000));
   }
   // Precios que usa una cotización: los suyos guardados (snap) o, si no tiene, los de hoy.
-  var CAMPOS_SNAP = ['pl', 'pw', 'desp', 'margen', 'mo_modo', 'mo', 'mo_m2', 'mo_dia'];
+  var CAMPOS_SNAP = ['pl', 'pw', 'desp', 'margen', 'mo_modo', 'mo', 'mo_m2', 'mo_dia', 'mo_canteo', 'mo_corte', 'canteo_red'];
   function ctx(data) {
     if (data && data.snap && data.snap.prices) {
       return { P: Calc.normPrices(data.snap.prices), Sx: Object.assign({}, S.set, data.snap.set || {}), fijo: true };
@@ -227,7 +227,7 @@
   ];
 
   var offEditor = null;
-  var MODOS = [['porc', 'Porcentaje del material'], ['mueble', 'Monto por este mueble'], ['m2', 'Por m² de piezas'], ['dia', 'Por días de trabajo'], ['ninguna', 'Sin cobro de mano de obra (solo material)']];
+  var MODOS = [['porc', 'Porcentaje del material'], ['mueble', 'Monto por este mueble'], ['m2', 'Por m² de piezas'], ['dia', 'Por días de trabajo'], ['ninguna', 'Sin cobro de mano de obra (solo material)'], ['servicio', 'Solo corte y canteado (el cliente trae las planchas)']];
   function modoActual(q) { return q.data.mo_modo || S.set.mo_modo || 'porc'; }
   function moExtra(q) {
     var m = modoActual(q);
@@ -238,6 +238,7 @@
       return '<label for="mo-dias">Días de trabajo</label><input type="number" inputmode="decimal" min="0" step="any" id="mo-dias" value="' + esc(q.data.mo_dias) + '">' +
         '<p class="note">Tarifa por día: S/ ' + esc(num(S.set.mo_dia)) + '. Se cambia en Mis precios.</p>';
     }
+    if (m === 'servicio') return '<p class="note">Se cobra el canteado por metro (S/ ' + esc(num(S.set.mo_canteo)) + ' por metro, cada lado canteado se cuenta según tu redondeo) y el corte por plancha (S/ ' + esc(num(S.set.mo_corte)) + '). No se cobran planchas ni tapacanto. Las tarifas se cambian en Mis precios.</p>';
     if (m === 'ninguna') return '<p class="note">No se cobra mano de obra en esta cotización: solo material, herrajes y tu margen.</p>';
     if (m === 'm2') return '<p class="note">Tarifa: S/ ' + esc(num(S.set.mo_m2)) + ' por m² de piezas. Se cambia en Mis precios.</p>';
     return '<p class="note">' + esc(num(S.set.mo)) + '% del material. Se cambia en Mis precios.</p>';
@@ -334,7 +335,8 @@
       $('#planchas').innerHTML = pl;
       var h = r.items.map(function (it) { return '<div class="line"><span>' + esc(it[0]) + '</span><span>' + money(it[1]) + '</span></div>'; }).join('');
       h += '<div class="line strong"><span>Material</span><span>' + money(r.material) + '</span></div>';
-      if (r.modo !== 'ninguna') h += '<div class="line"><span>' + esc(r.manoLabel) + '</span><span>' + money(r.mano) + '</span></div>';
+      if (r.manoLineas) h += r.manoLineas.map(function (l) { return '<div class="line"><span>' + esc(l[0]) + '</span><span>' + money(l[1]) + '</span></div>'; }).join('');
+      else if (r.modo !== 'ninguna') h += '<div class="line"><span>' + esc(r.manoLabel) + '</span><span>' + money(r.mano) + '</span></div>';
       h += '<div class="line"><span>Margen (' + num(c.Sx.margen) + '%)</span><span>' + money(r.ganancia) + '</span></div>';
       if (q.data.igv) h += '<div class="line"><span>IGV (18%)</span><span>' + money(r.igv) + '</span></div>';
       $('#lineas').innerHTML = h;
@@ -520,7 +522,7 @@
   ];
   var PROPUESTA = [['adelanto', 'Adelanto para iniciar (%)'], ['validez', 'Validez de la propuesta (días)']];
   var MANO = [
-    ['mo', 'Porcentaje del material (%)'], ['mo_m2', 'Tarifa por m² de piezas (S/)'], ['mo_dia', 'Tarifa por día de trabajo (S/)']
+    ['mo', 'Porcentaje del material (%)'], ['mo_m2', 'Tarifa por m² de piezas (S/)'], ['mo_dia', 'Tarifa por día de trabajo (S/)'], ['mo_canteo', 'Canteado: tarifa por metro (S/)'], ['mo_corte', 'Corte: tarifa por plancha (S/)']
   ];
   function vistaPrecios() {
     function campo(g, k, label, unit, val) {
@@ -543,6 +545,8 @@
       MODOS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === (S.set.mo_modo || 'porc') ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
       '</select></div>' +
       '<div class="fields" style="margin-top:12px">' + MANO.map(function (x) { return campo('s', x[0], x[1], '', S.set[x[0]]); }).join('') + '</div>' +
+      '<div style="margin-top:12px;max-width:340px"><label for="s-canteo_red">Cómo se cuenta cada lado canteado (solo corte y canteado)</label><select id="s-canteo_red">' +
+      [['1', 'Al metro completo (70 cm cuenta como 1 m)'], ['0.5', 'Al medio metro'], ['0', 'Metros exactos']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === String(S.set.canteo_red == null ? '1' : S.set.canteo_red) ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></div>' +
       '<p class="note">En cada cotización puedes cambiar la forma de cobrar. Por mueble o por días, el monto se escribe en la cotización.</p>' +
       '<h2 style="margin-top:18px">Datos del taller</h2><p class="hint">Salen en la propuesta para el cliente y en el probador de colores.</p>' +
       '<div class="row2"><div><label for="t-nombre">Nombre del taller</label><input type="text" id="t-nombre" value="' + esc(S.set.taller_nombre || '') + '"></div>' +
@@ -590,7 +594,7 @@
         function v(k) { return f.querySelector('[data-mf="' + k + '"]'); }
         return { id: f.dataset.id, n: v('n').value.trim() || ('Melamina ' + (i + 1)), plancha: num(v('plancha').value), cd: num(v('cd').value), cg: num(v('cg').value), veta: v('veta').checked };
       });
-      s.mo_modo = $('#s-mo_modo').value;
+      s.mo_modo = $('#s-mo_modo').value; s.canteo_red = $('#s-canteo_red').value;
       s.taller_nombre = $('#t-nombre').value.trim(); s.taller_tel = $('#t-tel').value.trim();
       s.condiciones = $('#t-cond').value.trim(); s.logo = logoTmp;
       var msg = $('#m-pre'); setMsg(msg, 'Guardando…');

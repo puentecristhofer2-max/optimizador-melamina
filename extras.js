@@ -43,6 +43,10 @@
   function lista(q, r) {
     var d = q.data || {}, hw = d.hw || {}, n = Calc.num, out = [];
     var nom = (r && r.usadas && r.usadas.length) ? r.usadas : [];
+    if (r && r.modo === 'servicio') {
+      out.push('Servicio de corte y canteado de melamina (' + Calc.num(r.planchas) + (r.planchas === 1 ? ' plancha' : ' planchas') + ', ' + (Math.round(r.cantoServM * 10) / 10) + ' m de canto)');
+      return out;
+    }
     var sinMO = r && r.modo === 'ninguna';
     var mel = (sinMO ? 'Melamina de 18 mm' : 'Fabricación en melamina de 18 mm') + (nom.length ? ' (' + nom.join(', ') + ')' : '');
     out.push(mel + (sinMO ? ', cortada y con tapacanto' : ', con tapacanto'));

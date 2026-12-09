@@ -4,7 +4,8 @@
    Cada taller arma su lista de melaminas (nombre, precio de plancha, canto delgado y grueso).
    Las que tienen vetas nunca se giran; las demás se pueden girar si el usuario lo permite.
    Mano de obra: 'porc' (% del material), 'mueble' (monto por este mueble),
-   'm2' (S/ por m² de piezas), 'dia' (días de trabajo × tarifa diaria) o 'ninguna' (solo venden material). */
+   'm2' (S/ por m² de piezas), 'dia' (días de trabajo × tarifa diaria), 'ninguna' (solo venden material)
+   o 'servicio' (solo corte y canteado: canteo por metro, cada lado se cuenta completo al metro; sin planchas ni tapacanto). */
 (function (root) {
   var DEFAULT_PRICES = {
     bisagra: 3.5, corredera: 28, jalador: 7, led: 15, fuente: 35, acrilico: 180
@@ -18,7 +19,7 @@
   ];
   var DEFAULT_SET = {
     pl: 2440, pw: 1830, desp: 10, margen: 20,
-    mo_modo: 'porc', mo: 50, mo_m2: 120, mo_dia: 100,
+    mo_modo: 'porc', mo: 50, mo_m2: 120, mo_dia: 100, mo_canteo: 2.5, mo_corte: 0, canteo_red: '1',
     adelanto: 50, validez: 15
   };
   var DEFAULT_HW = { bisagra: 0, corredera: 0, jalador: 0, led: 0, fuente: 0, acrilico: 0 };
@@ -127,6 +128,19 @@
       }
     });
 
+    // Canteado como servicio: cada lado canteado se cobra por metro completo (o medio metro, o exacto).
+    var red = String(S.canteo_red == null ? '1' : S.canteo_red), cantoServM = 0;
+    function contar(mm) {
+      if (mm <= 0) return 0;
+      if (red === '0') return mm / 1000;
+      var u = red === '0.5' ? 500 : 1000;
+      return Math.ceil(mm / u - 1e-9) * u / 1000;
+    }
+    (q.pieces || []).forEach(function (p0) {
+      var np = normPieza(p0), l = num(p0.l), w = num(p0.w), c = num(p0.q);
+      cantoServM += (num(np.cl) + num(np.clg)) * contar(l) * c + (num(np.ca) + num(np.cag)) * contar(w) * c;
+    });
+
     var items = [], plates = [], planchas = 0, areaM2 = 0, sobranteM2 = 0, usadas = [], cortes = [];
     var delM = 0, graM = 0, delCosto = 0, graCosto = 0;
     mels.forEach(function (mel) {
@@ -141,8 +155,8 @@
       cortes.push({ id: mel.id, n: mel.n, veta: mel.veta, piezas: g.pieces.map(normPieza), planchas: pk.plates.map(function (pl) { return { items: pl.items, areaM2: pl.area / 1e6 }; }), canto: g.canto / 1000, cantoG: g.cantoG / 1000, noCabe: pk.unfit });
       var fraccion = plateM2 > 0 ? areaG * (1 + num(S.desp) / 100) / plateM2 : 0;
       var precio = mel.plancha;
-      if (q.completas) items.push(['Melamina ' + mel.n + ' · ' + nPl + (nPl === 1 ? ' plancha completa' : ' planchas completas'), nPl * precio]);
-      else items.push(['Melamina ' + mel.n + ' · ' + fraccion.toFixed(2) + ' planchas de material usado', fraccion * precio]);
+      if (q.completas) items.push(['Melamina ' + mel.n + ' · ' + nPl + (nPl === 1 ? ' plancha completa' : ' planchas completas'), nPl * precio, 'mel']);
+      else items.push(['Melamina ' + mel.n + ' · ' + fraccion.toFixed(2) + ' planchas de material usado', fraccion * precio, 'mel']);
       pk.plates.forEach(function (pl) {
         plates.push({ tipo: mel.id, nombre: mel.n, pct: plateM2 > 0 ? Math.min(100, pl.area / 1e6 / plateM2 * 100) : 0 });
       });
@@ -150,13 +164,13 @@
       areaM2 += areaG;
       sobranteM2 += Math.max(0, nPl * plateM2 - areaG);
     });
-    if (!items.length) items.push(['Melamina · 0.00 planchas de material usado', 0]);
+    if (!items.length) items.push(['Melamina · 0.00 planchas de material usado', 0, 'mel']);
 
     var cantoM = delM + graM;
     if (graM > 0) {
-      items.push(['Tapacanto delgado · ' + delM.toFixed(1) + ' m', delCosto]);
-      items.push(['Tapacanto grueso · ' + graM.toFixed(1) + ' m', graCosto]);
-    } else items.push(['Tapacanto · ' + delM.toFixed(1) + ' m', delCosto]);
+      items.push(['Tapacanto delgado · ' + delM.toFixed(1) + ' m', delCosto, 'canto']);
+      items.push(['Tapacanto grueso · ' + graM.toFixed(1) + ' m', graCosto, 'canto']);
+    } else items.push(['Tapacanto · ' + delM.toFixed(1) + ' m', delCosto, 'canto']);
     var cantoCosto = delCosto + graCosto;
     if (num(H.bisagra) > 0) items.push(['Bisagras · ' + H.bisagra, num(H.bisagra) * num(P.bisagra)]);
     if (num(H.corredera) > 0) items.push(['Correderas · ' + H.corredera + ' pares', num(H.corredera) * num(P.corredera)]);
@@ -165,11 +179,19 @@
     if (num(H.fuente) > 0) items.push(['Fuentes LED · ' + H.fuente, num(H.fuente) * num(P.fuente)]);
     if (num(H.acrilico) > 0) items.push(['Acrílico · ' + H.acrilico + ' m²', num(H.acrilico) * num(P.acrilico)]);
 
-    var material = items.reduce(function (a, b) { return a + b[1]; }, 0);
-
     var modo = q.mo_modo || S.mo_modo || 'porc';
-    var mano, manoLabel;
-    if (modo === 'ninguna') {
+    // Solo corte y canteado: el cliente trae las planchas; el tapacanto va dentro de la tarifa por metro.
+    if (modo === 'servicio') items = items.filter(function (it) { return it[2] !== 'mel' && it[2] !== 'canto'; });
+    var material = items.reduce(function (a, b) { return a + b[1]; }, 0);
+    var mano, manoLabel, manoLineas = null;
+    if (modo === 'servicio') {
+      var cCanteo = cantoServM * num(S.mo_canteo), cCorte = planchas * num(S.mo_corte);
+      mano = cCanteo + cCorte;
+      manoLabel = 'Corte y canteado';
+      var como = red === '0' ? 'metros exactos' : (red === '0.5' ? 'cada lado al medio metro' : 'cada lado al metro completo');
+      manoLineas = [['Canteado · ' + cantoServM.toFixed(1).replace(/\.0$/, '') + ' m (' + como + ') × S/ ' + num(S.mo_canteo), cCanteo]];
+      if (cCorte > 0) manoLineas.push(['Corte · ' + planchas + (planchas === 1 ? ' plancha' : ' planchas') + ' × S/ ' + num(S.mo_corte), cCorte]);
+    } else if (modo === 'ninguna') {
       mano = 0;
       manoLabel = 'Sin mano de obra (solo material)';
     } else if (modo === 'mueble') {
@@ -194,7 +216,7 @@
     var total = base + igv;
 
     return {
-      items: items, material: material, mano: mano, manoLabel: manoLabel, modo: modo,
+      items: items, material: material, mano: mano, manoLabel: manoLabel, manoLineas: manoLineas, cantoServM: cantoServM, modo: modo,
       ganancia: ganancia, igv: igv, total: total,
       planchas: planchas, areaM2: areaM2, plateM2: plateM2, plates: plates,
       sobranteM2: sobranteM2, cantoM: cantoM, avisos: avisos, usadas: usadas, cortes: cortes, plancha: { l: PL, w: PW }
