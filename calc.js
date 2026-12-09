@@ -50,7 +50,7 @@
       var id = String(m.id || ('m' + (i + 1)));
       while (vistos[id]) id += 'x';
       vistos[id] = true;
-      return { id: id, n: String(m.n || ('Melamina ' + (i + 1))), plancha: num(m.plancha), cd: num(m.cd), cg: num(m.cg), veta: !!m.veta };
+      return { id: id, n: String(m.n || ('Melamina ' + (i + 1))), plancha: num(m.plancha), cd: num(m.cd), cg: num(m.cg), veta: !!m.veta, h: /^#[0-9a-f]{6}$/i.test(m.h || '') ? m.h : '' };
     });
     return o;
   }

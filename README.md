@@ -149,3 +149,7 @@ Dentro de "Plantilla" del editor: se dibuja el mueble (frente y lado) y se elige
 ## Cajonera móvil y accesorios
 - Nueva plantilla "Cajonera móvil" (400 × 630 × 450 mm por defecto): sin zócalo, con listones, cajones chicos + un cajón grande (alto del frente configurable). Los frentes chicos se reparten solos el alto que sobra. Suma 4 garruchas, 1 chapa y una corredera y jalador por cajón.
 - Nuevos accesorios "Garruchas" y "Chapas" (en el editor, en Mis precios y en la propuesta/hoja de corte). Precios por defecto: S/ 6 y S/ 12, editables.
+
+## Seguimiento de trabajos y colores propios
+- Cada cotización tiene un estado (Cotizado, Aprobado, En fabricación, Entregado, Cobrado) que se cambia desde la lista; se guarda dentro de `data.estado` (no requiere SQL nuevo). Hay filtros por estado y un resumen: cotizado, cerrado y cobrado de este mes, y por cobrar (todas las fechas).
+- En "Mis precios", cada melamina puede tener un "Color en el probador". Si hay colores puestos, el probador de colores usa solo los de las melaminas del taller; si no, usa la lista base.

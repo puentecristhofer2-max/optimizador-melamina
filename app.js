@@ -11,7 +11,7 @@
     session: null, profile: null,
     prices: Calc.normPrices({}),
     set: Object.assign({}, Calc.DEFAULT_SET),
-    quotes: [], search: '',
+    quotes: [], search: '', estF: '',
     q: null // cotización abierta en el editor
   };
 
@@ -187,17 +187,33 @@
   }
 
   // ---------- pantalla: lista de cotizaciones ----------
+  var ESTADOS = [['cotizado', 'Cotizado'], ['aprobado', 'Aprobado'], ['fabricacion', 'En fabricación'], ['entregado', 'Entregado'], ['cobrado', 'Cobrado']];
+  function estadoDe(q) { var e = q.data && q.data.estado; return ESTADOS.some(function (x) { return x[0] === e; }) ? e : 'cotizado'; }
   function vistaLista() {
     var inner =
       '<section class="card"><div class="card-head"><h2>Cotizaciones guardadas</h2><a class="btn primary" href="#/nueva">+ Nueva cotización</a></div>' +
       '<label for="bus" class="hint" style="margin:0 0 6px">Buscar por cliente o mueble</label>' +
       '<input type="search" id="bus" value="' + esc(S.search) + '" placeholder="Ej: García, closet">' +
+      '<div class="est-chips" id="est-chips"></div><div id="resumen" class="resumen"></div>' +
       '<div class="qlist" id="qlist" style="margin-top:10px"></div></section>';
     shell('cotizaciones', inner);
     function pintar() {
       var t = S.search.toLowerCase();
-      var lista = S.quotes.filter(function (q) { return !t || (q.client + ' ' + q.furniture).toLowerCase().indexOf(t) >= 0; });
+      var lista = S.quotes.filter(function (q) { return (!t || (q.client + ' ' + q.furniture).toLowerCase().indexOf(t) >= 0) && (!S.estF || estadoDe(q) === S.estF); });
       var box = $('#qlist');
+      var cnt = {}; S.quotes.forEach(function (q) { cnt[estadoDe(q)] = (cnt[estadoDe(q)] || 0) + 1; });
+      $('#est-chips').innerHTML = '<button type="button" data-f="" aria-pressed="' + (S.estF === '') + '">Todas (' + S.quotes.length + ')</button>' +
+        ESTADOS.map(function (x) { return '<button type="button" data-f="' + x[0] + '" aria-pressed="' + (S.estF === x[0]) + '">' + x[1] + ' (' + (cnt[x[0]] || 0) + ')</button>'; }).join('');
+      var hoy = new Date(), mes = 0, mesN = 0, cerr = 0, cerrN = 0, cobr = 0, porC = 0;
+      S.quotes.forEach(function (q) {
+        var e = estadoDe(q), tot = Calc.num(q.total), d = new Date(q.created_at), esMes = d.getMonth() === hoy.getMonth() && d.getFullYear() === hoy.getFullYear();
+        if (esMes) { mes += tot; mesN++; if (e !== 'cotizado') { cerr += tot; cerrN++; } if (e === 'cobrado') cobr += tot; }
+        if (e === 'aprobado' || e === 'fabricacion' || e === 'entregado') porC += tot;
+      });
+      $('#resumen').innerHTML = S.quotes.length ? '<div><span>Cotizado este mes</span><strong>' + money(mes) + '</strong><small>' + mesN + ' trabajos</small></div>' +
+        '<div><span>Cerrado este mes</span><strong>' + money(cerr) + '</strong><small>' + cerrN + ' aprobados o más</small></div>' +
+        '<div><span>Cobrado este mes</span><strong>' + money(cobr) + '</strong></div>' +
+        '<div><span>Por cobrar</span><strong>' + money(porC) + '</strong><small>aprobados, en fabricación o entregados</small></div>' : '';
       if (!lista.length) {
         box.innerHTML = '<div class="empty">' + (S.quotes.length ? 'No hay resultados.' : 'Aún no guardaste cotizaciones. Toca "Nueva cotización" para empezar.') + '</div>';
         return;
@@ -205,7 +221,8 @@
       box.innerHTML = lista.map(function (q) {
         var f = new Date(q.created_at).toLocaleDateString('es-PE');
         return '<div class="qrow"><div><div class="t">' + esc(q.furniture || 'Mueble sin nombre') + '</div>' +
-          '<div class="s">' + esc(q.client || 'Sin cliente') + ' · ' + f + '</div></div>' +
+          '<div class="s">' + esc(q.client || 'Sin cliente') + ' · ' + f + '</div>' +
+          '<select class="est-sel est-' + estadoDe(q) + '" data-est="' + q.id + '" aria-label="Estado del trabajo">' + ESTADOS.map(function (x) { return '<option value="' + x[0] + '"' + (x[0] === estadoDe(q) ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>' +
           '<div class="tot">' + money(q.total) + '</div>' +
           '<div class="acts"><button type="button" data-open="' + q.id + '">Abrir</button>' +
           '<button type="button" data-prop="' + q.id + '">Propuesta</button><button type="button" data-corte="' + q.id + '">Corte</button>' +
@@ -215,6 +232,17 @@
     }
     pintar();
     $('#bus').addEventListener('input', function (e) { S.search = e.target.value; pintar(); });
+    $('#est-chips').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; S.estF = b.dataset.f; pintar(); });
+    $('#qlist').addEventListener('change', function (e) {
+      var sel = e.target.closest('select[data-est]'); if (!sel) return;
+      var q = S.quotes.filter(function (x) { return x.id === sel.dataset.est; })[0]; if (!q) return;
+      var antes = estadoDe(q), nuevo = Object.assign({}, q.data, { estado: sel.value, estado_fecha: new Date().toISOString() });
+      sel.disabled = true;
+      sb.from('quotes').update({ data: nuevo }).eq('id', q.id).then(function (r) {
+        if (r.error) { alert(errText(r.error)); sel.value = antes; sel.disabled = false; return; }
+        q.data = nuevo; pintar();
+      });
+    });
     $('#qlist').addEventListener('click', function (e) {
       var b = e.target.closest('button');
       if (!b) return;
@@ -226,7 +254,7 @@
         if (!orig) return;
         sb.from('quotes').insert({
           user_id: S.session.user.id, client: orig.client, furniture: (orig.furniture || '') + ' (copia)',
-          data: orig.data, total: orig.total
+          data: Object.assign({}, orig.data, { estado: 'cotizado', estado_fecha: null }), total: orig.total
         }).then(function (r) {
           if (r.error) return alert(errText(r.error));
           cargarCotizaciones().then(vistaLista);
@@ -301,7 +329,7 @@
         '<div class="pl-col"><h3>Probar colores</h3><div id="pl-vista" class="pl-dib"></div>' +
         '<label>Cuerpo del mueble</label><div class="pl-sw" id="sw-cuerpo"></div>' +
         '<label>Puertas y cajones</label><div class="pl-sw" id="sw-frente"></div>' +
-        '<p class="hint" id="pl-colnom" style="margin:0"></p>' +
+        '<p class="hint" id="pl-colnom" style="margin:0"></p><p class="hint" id="pl-paleta" style="margin:0"></p>' +
         '<div class="row2"><button type="button" id="pl-img" class="primary">Compartir imagen</button></div>' +
         '<p class="hint" style="margin:0">Colores referenciales: pueden variar según el fabricante y la pantalla.</p></div>' +
         '<div class="fields">' +
@@ -452,11 +480,18 @@
         return { a: $('#pl-a').value, h: $('#pl-h').value, f: $('#pl-f').value, p: $('#pl-p').value, r: $('#pl-r').value, z: $('#pl-z').value,
           c: $('#pl-c').value, hc: $('#pl-hc').value, gr: $('#pl-gr').value, fondo: $('#pl-fondo').value, cuerpo: $('#pl-cuerpo').value, puerta: $('#pl-puerta').value };
       }
-      var plC = { cuerpo: Pl.COLORES[0], frente: Pl.COLORES[7] };
+      var plC = null;
+      function plPal() {
+        var own = S.prices.melaminas.filter(function (m) { return m.h; }).map(function (m) { return { n: m.n, h: m.h }; });
+        return own.length ? own : Pl.COLORES;
+      }
       function plColor() {
+        var pal = plPal();
+        if (!plC) plC = { cuerpo: pal[0], frente: pal[Math.min(pal.length - 1, 7)] };
+        $('#pl-paleta').textContent = pal === Pl.COLORES ? 'Tip: en Mis precios puedes poner el color de cada una de tus melaminas y aparecerán aquí.' : 'Colores de tus melaminas (se editan en Mis precios).';
         $('#pl-vista').innerHTML = Pl.dibujoColor(plTipo, plLeer(), { cuerpo: plC.cuerpo.h, frente: plC.frente.h });
         ['cuerpo', 'frente'].forEach(function (k) {
-          $('#sw-' + k).innerHTML = Pl.COLORES.map(function (c, i) {
+          $('#sw-' + k).innerHTML = pal.map(function (c, i) {
             return '<button type="button" data-k="' + k + '" data-i="' + i + '" title="' + c.n + '" aria-label="' + c.n + '" aria-pressed="' + (plC[k].h === c.h) + '" style="background:' + c.h + '"></button>';
           }).join('') + '<input type="color" data-k="' + k + '" value="' + plC[k].h + '" aria-label="Otro color">';
         });
@@ -504,7 +539,7 @@
       });
       $('#plantilla').addEventListener('click', function (e) {
         var b = e.target.closest('.pl-sw button'); if (!b) return;
-        plC[b.dataset.k] = Pl.COLORES[+b.dataset.i]; plColor();
+        plC[b.dataset.k] = plPal()[+b.dataset.i]; plColor();
       });
       $('#plantilla').addEventListener('input', function (e) {
         var c = e.target.closest('.pl-sw input'); if (!c) return;
@@ -651,10 +686,12 @@
         '<div><label>Plancha <span style="font-weight:400">(S/)</span></label><input type="number" inputmode="decimal" min="0" step="any" data-mf="plancha" value="' + esc(m.plancha) + '"></div>' +
         '<div><label>Canto delgado <span style="font-weight:400">(S/ m)</span></label><input type="number" inputmode="decimal" min="0" step="any" data-mf="cd" value="' + esc(m.cd) + '"></div>' +
         '<div><label>Canto grueso <span style="font-weight:400">(S/ m)</span></label><input type="number" inputmode="decimal" min="0" step="any" data-mf="cg" value="' + esc(m.cg) + '"></div>' +
+        '<div><label>Color en el probador</label><input type="color" data-mf="h" data-set="' + (m.h ? 1 : 0) + '" value="' + (m.h || '#c9a06b') + '"></div>' +
         '<label class="check mel-veta"><input type="checkbox" data-mf="veta"' + (m.veta ? ' checked' : '') + '> Con vetas (no se gira)</label>' +
         '<button type="button" class="del" data-melquitar aria-label="Quitar melamina">✕</button></div>';
     }
     $('#mel-lista').innerHTML = S.prices.melaminas.map(filaMel).join('');
+    $('#mel-lista').addEventListener('input', function (e) { if (e.target.dataset.mf === 'h') e.target.dataset.set = '1'; });
     $('#mel-add').addEventListener('click', function () {
       $('#mel-lista').insertAdjacentHTML('beforeend', filaMel({ id: 'm' + Date.now().toString(36), n: '', plancha: 0, cd: 0, cg: 0, veta: false }));
       var f = $('#mel-lista').lastElementChild; if (f) f.querySelector('input').focus();
@@ -682,7 +719,7 @@
       });
       p.melaminas = Array.prototype.map.call(root.querySelectorAll('.mel-fila'), function (f, i) {
         function v(k) { return f.querySelector('[data-mf="' + k + '"]'); }
-        return { id: f.dataset.id, n: v('n').value.trim() || ('Melamina ' + (i + 1)), plancha: num(v('plancha').value), cd: num(v('cd').value), cg: num(v('cg').value), veta: v('veta').checked };
+        return { id: f.dataset.id, n: v('n').value.trim() || ('Melamina ' + (i + 1)), plancha: num(v('plancha').value), cd: num(v('cd').value), cg: num(v('cg').value), veta: v('veta').checked, h: v('h').dataset.set === '1' ? v('h').value : '' };
       });
       s.mo_modo = $('#s-mo_modo').value; s.canteo_red = $('#s-canteo_red').value;
       s.taller_nombre = $('#t-nombre').value.trim(); s.taller_tel = $('#t-tel').value.trim();
