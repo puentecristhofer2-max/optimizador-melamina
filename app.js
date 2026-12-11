@@ -23,6 +23,8 @@
   }
   function num(v) { return Calc.num(v); }
   function $(sel, el) { return (el || root).querySelector(sel); }
+  // Un cero no se muestra: el campo sale vacío para escribir directo, sin borrar nada.
+  function vc(x) { return Calc.num(x) ? esc(x) : ''; }
   function setMsg(el, text, kind) { if (!el) return; el.textContent = text || ''; el.className = 'msg' + (kind ? ' ' + kind : ''); }
   function errText(e) {
     var m = (e && e.message) || String(e || '');
@@ -295,10 +297,10 @@
   function moExtra(q) {
     var m = modoActual(q);
     if (m === 'mueble') {
-      return '<label for="mo-monto">Mano de obra de este mueble (S/)</label><input type="number" inputmode="decimal" min="0" step="any" id="mo-monto" value="' + esc(q.data.mo_monto) + '">';
+      return '<label for="mo-monto">Mano de obra de este mueble (S/)</label><input type="number" inputmode="decimal" min="0" step="any" id="mo-monto" value="' + vc(q.data.mo_monto) + '">';
     }
     if (m === 'dia') {
-      return '<label for="mo-dias">Días de trabajo</label><input type="number" inputmode="decimal" min="0" step="any" id="mo-dias" value="' + esc(q.data.mo_dias) + '">' +
+      return '<label for="mo-dias">Días de trabajo</label><input type="number" inputmode="decimal" min="0" step="any" id="mo-dias" value="' + vc(q.data.mo_dias) + '">' +
         '<p class="note">Tarifa por día: S/ ' + esc(num(S.set.mo_dia)) + '. Se cambia en Mis precios.</p>';
     }
     if (m === 'servicio') return '<p class="note">Se cobra el canteado por metro (S/ ' + esc(num(S.set.mo_canteo)) + ' por metro, cada lado canteado se cuenta según tu redondeo) y el corte por plancha (S/ ' + esc(num(S.set.mo_corte)) + '). No se cobran planchas ni tapacanto. Las tarifas se cambian en Mis precios.</p>';
@@ -339,9 +341,9 @@
         '<div data-solo="puertas"><label for="pl-p">Puertas</label><input type="number" inputmode="numeric" min="0" id="pl-p" value="2"></div>' +
         '<div data-solo="puertas"><label for="pl-r">Repisas</label><input type="number" inputmode="numeric" min="0" id="pl-r" value="3"></div>' +
         '<div data-solo="zocalo"><label for="pl-z">Zócalo: alto (mm)</label><input type="number" inputmode="decimal" min="0" id="pl-z" value="100"></div>' +
-        '<div data-solo="cajones"><label for="pl-c">Cajones</label><input type="number" inputmode="numeric" min="0" id="pl-c" value="0"></div>' +
+        '<div data-solo="cajones"><label for="pl-c">Cajones</label><input type="number" inputmode="numeric" min="0" id="pl-c" value=""></div>' +
         '<div data-solo="altoc"><label for="pl-hc">Alto del frente de cajón (mm)</label><input type="number" inputmode="decimal" min="0" id="pl-hc" value="180"></div>' +
-        '<div data-solo="grande"><label for="pl-gr">Cajón grande: alto del frente (mm)</label><input type="number" inputmode="decimal" min="0" id="pl-gr" value="0"></div></div>' +
+        '<div data-solo="grande"><label for="pl-gr">Cajón grande: alto del frente (mm)</label><input type="number" inputmode="decimal" min="0" id="pl-gr" value=""></div></div>' +
         '<div class="row2"><div><label for="pl-cuerpo">Melamina del cuerpo</label><select id="pl-cuerpo">' + opcionesMel(S.prices.melaminas, '') + '</select></div>' +
         '<div data-solo="puertas cajones"><label for="pl-puerta">Melamina de puertas y frentes</label><select id="pl-puerta"><option value="">Igual que el cuerpo</option>' + opcionesMel(S.prices.melaminas, '') + '</select></div></div>' +
         '<div class="row2" data-solo="fondo"><div><label for="pl-fondo">Fondo del mueble (atrás)</label><select id="pl-fondo"><option value="">Sin fondo</option>' + opcionesMel(S.prices.melaminas, (S.prices.melaminas.filter(function (m) { return /hardboard|fibro|mdf|delgad/i.test(m.n); })[0] || {}).id) + '</select></div><div></div></div>' +
@@ -353,7 +355,7 @@
         '<div id="avisos"></div></section>' +
         '<section class="card"><h2>Herrajes y extras</h2><p class="hint">Cantidades para este trabajo.</p><div class="fields">' +
         HW.map(function (h) {
-          return '<div><label for="hw-' + h[0] + '">' + h[1] + '</label><input type="number" inputmode="decimal" min="0" step="any" id="hw-' + h[0] + '" data-hw="' + h[0] + '" value="' + esc(q.data.hw[h[0]]) + '"></div>';
+          return '<div><label for="hw-' + h[0] + '">' + h[1] + '</label><input type="number" inputmode="decimal" min="0" step="any" id="hw-' + h[0] + '" data-hw="' + h[0] + '" value="' + vc(q.data.hw[h[0]]) + '"></div>';
         }).join('') + '</div></section>' + tarjetaMO(q) + '</div>' +
         '<aside class="side"><section class="card"><h2>Resumen de costos</h2><div id="planchas"></div><div class="lines" id="lineas" style="margin-top:10px"></div>' +
         '<div class="total"><small>Precio al cliente</small><strong id="total">S/ 0.00</strong><div class="per" id="info"></div></div><div id="precios-nota"></div>' +
@@ -380,9 +382,9 @@
         return '<tr data-i="' + i + '">' +
           '<td><input type="text" data-f="n" value="' + esc(p.n) + '" aria-label="Nombre de la pieza"></td>' +
           '<td><select data-f="m" aria-label="Melamina">' + opcionesMel(c.P.melaminas, p.m) + '</select></td>' +
-          '<td><input type="number" inputmode="numeric" min="0" step="1" data-f="q" value="' + esc(p.q) + '" aria-label="Cantidad"></td>' +
-          '<td><input type="number" inputmode="decimal" min="0" step="any" data-f="l" value="' + esc(p.l) + '" aria-label="Largo en mm"></td>' +
-          '<td><input type="number" inputmode="decimal" min="0" step="any" data-f="w" value="' + esc(p.w) + '" aria-label="Ancho en mm"></td>' +
+          '<td><input type="number" inputmode="numeric" min="0" step="1" data-f="q" value="' + vc(p.q) + '" aria-label="Cantidad"></td>' +
+          '<td><input type="number" inputmode="decimal" min="0" step="any" data-f="l" placeholder="mm" value="' + vc(p.l) + '" aria-label="Largo en mm"></td>' +
+          '<td><input type="number" inputmode="decimal" min="0" step="any" data-f="w" placeholder="mm" value="' + vc(p.w) + '" aria-label="Ancho en mm"></td>' +
           '<td><select data-lado="l" aria-label="Cantos en lados largos">' + selectLados(p.cl, p.clg) + '</select></td>' +
           '<td><select data-lado="a" aria-label="Cantos en lados cortos">' + selectLados(p.ca, p.cag) + '</select></td>' +
           '<td class="x"><button type="button" class="del" data-del="' + i + '" aria-label="Quitar pieza">✕</button></td></tr>';
@@ -528,8 +530,8 @@
       }
       function plRelleno() {
         var def = Pl.PLANTILLAS[plTipo];
-        $('#pl-a').value = def.a; $('#pl-h').value = def.h; $('#pl-f').value = def.f; $('#pl-p').value = def.p; $('#pl-r').value = def.r;
-        $('#pl-z').value = def.z; $('#pl-c').value = def.c; $('#pl-hc').value = def.hc; $('#pl-gr').value = def.gr || 0;
+        $('#pl-a').value = def.a; $('#pl-h').value = def.h; $('#pl-f').value = def.f; $('#pl-p').value = def.p || ''; $('#pl-r').value = def.r || '';
+        $('#pl-z').value = def.z || ''; $('#pl-c').value = def.c || ''; $('#pl-hc').value = def.hc; $('#pl-gr').value = def.gr || '';
         root.querySelectorAll('#pl-tipos button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.tipo === plTipo)); });
         plActualizar();
       }
@@ -570,7 +572,7 @@
         var res = Pl.generar(plTipo, plLeer());
         if (!res || !res.pieces.length) return setMsg(msg, 'Revisa las medidas: ancho, alto y fondo deben ser mayores que cero.', 'err');
         q.data.pieces = res.pieces;
-        ['bisagra', 'jalador', 'corredera', 'garrucha', 'chapa'].forEach(function (k) { q.data.hw[k] = res.hw[k] || 0; $('#hw-' + k).value = res.hw[k] || 0; });
+        ['bisagra', 'jalador', 'corredera', 'garrucha', 'chapa'].forEach(function (k) { q.data.hw[k] = res.hw[k] || 0; $('#hw-' + k).value = res.hw[k] || ''; });
         if (!q.furniture.trim()) { q.furniture = res.nombre; $('#mue').value = res.nombre; }
         pintarPiezas(); recalc();
         setMsg(msg, res.avisos.length ? 'Piezas armadas, pero revisa el aviso del esquema.' : 'Listo. Revisa y ajusta las medidas si hace falta.', res.avisos.length ? 'err' : 'ok');
@@ -652,7 +654,7 @@
   function vistaPrecios() {
     function campo(g, k, label, unit, val) {
       return '<div><label for="' + g + '-' + k + '">' + esc(label) + (unit ? ' <span style="font-weight:400">(' + esc(unit) + ')</span>' : '') +
-        '</label><input type="number" inputmode="decimal" min="0" step="any" id="' + g + '-' + k + '" data-g="' + g + '" data-k="' + k + '" value="' + esc(val) + '"></div>';
+        '</label><input type="number" inputmode="decimal" min="0" step="any" id="' + g + '-' + k + '" data-g="' + g + '" data-k="' + k + '" value="' + vc(val) + '"></div>';
     }
     function grupo(titulo, lista, g, datos) {
       return '<h2 style="margin-top:18px">' + titulo + '</h2><div class="fields" style="margin-top:12px">' +
@@ -683,9 +685,9 @@
     shell('precios', inner);
     function filaMel(m) {
       return '<div class="mel-fila" data-id="' + esc(m.id) + '"><div class="mel-nombre"><label>Nombre</label><input type="text" data-mf="n" value="' + esc(m.n) + '" placeholder="Ej: Roble Sonoma"></div>' +
-        '<div><label>Plancha <span style="font-weight:400">(S/)</span></label><input type="number" inputmode="decimal" min="0" step="any" data-mf="plancha" value="' + esc(m.plancha) + '"></div>' +
-        '<div><label>Canto delgado <span style="font-weight:400">(S/ m)</span></label><input type="number" inputmode="decimal" min="0" step="any" data-mf="cd" value="' + esc(m.cd) + '"></div>' +
-        '<div><label>Canto grueso <span style="font-weight:400">(S/ m)</span></label><input type="number" inputmode="decimal" min="0" step="any" data-mf="cg" value="' + esc(m.cg) + '"></div>' +
+        '<div><label>Plancha <span style="font-weight:400">(S/)</span></label><input type="number" inputmode="decimal" min="0" step="any" data-mf="plancha" value="' + vc(m.plancha) + '"></div>' +
+        '<div><label>Canto delgado <span style="font-weight:400">(S/ m)</span></label><input type="number" inputmode="decimal" min="0" step="any" data-mf="cd" value="' + vc(m.cd) + '"></div>' +
+        '<div><label>Canto grueso <span style="font-weight:400">(S/ m)</span></label><input type="number" inputmode="decimal" min="0" step="any" data-mf="cg" value="' + vc(m.cg) + '"></div>' +
         '<div><label>Color en el probador</label><input type="color" data-mf="h" data-set="' + (m.h ? 1 : 0) + '" value="' + (m.h || '#c9a06b') + '"></div>' +
         '<label class="check mel-veta"><input type="checkbox" data-mf="veta"' + (m.veta ? ' checked' : '') + '> Con vetas (no se gira)</label>' +
         '<button type="button" class="del" data-melquitar aria-label="Quitar melamina">✕</button></div>';
@@ -824,6 +826,10 @@
     Promise.all([cargarPerfilYAjustes(), cargarCotizaciones()]).then(pintar, pintar);
   }
 
+  document.addEventListener('focusin', function (e) {
+    var t = e.target;
+    if (t && t.tagName === 'INPUT' && t.type === 'number') { try { t.select(); } catch (err) {} }
+  });
   window.App = { ctx: ctx,
     S: S, sb: sb, root: root, esc: esc, money: money, num: num, $: $, setMsg: setMsg, go: go,
     errText: errText, cuentaActiva: cuentaActiva, shell: shell

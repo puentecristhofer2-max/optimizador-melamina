@@ -153,3 +153,6 @@ Dentro de "Plantilla" del editor: se dibuja el mueble (frente y lado) y se elige
 ## Seguimiento de trabajos y colores propios
 - Cada cotización tiene un estado (Cotizado, Aprobado, En fabricación, Entregado, Cobrado) que se cambia desde la lista; se guarda dentro de `data.estado` (no requiere SQL nuevo). Hay filtros por estado y un resumen: cotizado, cerrado y cobrado de este mes, y por cobrar (todas las fechas).
 - En "Mis precios", cada melamina puede tener un "Color en el probador". Si hay colores puestos, el probador de colores usa solo los de las melaminas del taller; si no, usa la lista base.
+
+## Campos numéricos sin "0"
+Los campos de medidas, cantidades, herrajes y precios salen vacíos cuando valen 0 (las piezas nuevas muestran "mm" como pista). Al tocar un campo con número, se selecciona todo para escribir encima sin borrar.
